@@ -1,0 +1,36 @@
+[build]
+  publish = "."
+
+# Redirect root → dashboard
+[[redirects]]
+  from = "/"
+  to   = "/dashboard.html"
+  status = 200
+
+# Cache headers
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/data.json"
+  [headers.values]
+    Cache-Control = "public, max-age=300"
+
+[[headers]]
+  for = "/*.xlsx"
+  [headers.values]
+    Cache-Control = "public, max-age=300"
+    # Allow SheetJS to read the file cross-origin when hosted
+    Access-Control-Allow-Origin = "*"
+
+[[headers]]
+  for = "/bd-districts.geojson"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/mf-data.json"
+  [headers.values]
+    Cache-Control = "public, max-age=300"

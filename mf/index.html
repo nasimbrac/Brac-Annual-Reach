@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BRAC Microfinance · FY2025 Deep Dive</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS: reads live .xlsx in-browser, no conversion step needed -->
+  <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'magenta':'#E31B6D','magenta-deep':'#B01255','magenta-light':'#F4A0C0',
+            'magenta-pale':'#FAD4E5','magenta-tint':'#FFF8FC',
+            'surface':'#fff8f7','surface-low':'#fff0f1','surface-mid':'#ffe8ec',
+            'ink':'#111111','ink-soft':'#27171b','ink-mid':'#5b3f45',
+            'ink-muted':'#888888','ink-faint':'#BBBBBB',
+            'border-soft':'#E5E5E5','border-mid':'#e3bdc4',
+            'success':'#2E7D5B','warning':'#B45309',
+          },
+          fontFamily:{'display':['Newsreader','serif'],'body':['Manrope','system-ui','sans-serif']},
+          boxShadow:{
+            'card':'0 1px 2px rgba(17,17,17,0.04),0 1px 1px rgba(17,17,17,0.03)',
+            'card-hover':'0 8px 24px rgba(186,0,86,0.10),0 2px 4px rgba(17,17,17,0.05)',
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root{--magenta:#E31B6D;--magenta-deep:#B01255;--surface:#fff8f7;--ink:#111;--border-soft:#E5E5E5;}
+    *{-webkit-font-smoothing:antialiased;}
+    html,body{background:var(--surface);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;}
+    .tabular{font-variant-numeric:tabular-nums;}
+    .material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;user-select:none;}
+    .ms-fill{font-variation-settings:'FILL' 1,'wght' 500,'GRAD' 0,'opsz' 24;}
+    .bar-fill{width:0;transition:width 900ms cubic-bezier(.2,.8,.2,1);}
+    .bar-fill.animate{width:var(--w);}
+    .stagger>*{opacity:0;transform:translateY(12px);animation:fadeUp 520ms ease-out forwards;}
+    .stagger>*:nth-child(1){animation-delay:60ms}.stagger>*:nth-child(2){animation-delay:140ms}
+    .stagger>*:nth-child(3){animation-delay:220ms}.stagger>*:nth-child(4){animation-delay:300ms}
+    .stagger>*:nth-child(5){animation-delay:380ms}.stagger>*:nth-child(6){animation-delay:460ms}
+    @keyframes fadeUp{to{opacity:1;transform:translateY(0);}}
+    .card-hover{transition:transform 240ms ease,box-shadow 240ms ease,border-color 240ms ease;}
+    .card-hover:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(186,0,86,.10),0 2px 6px rgba(17,17,17,.05);border-color:rgba(227,27,109,.25);}
+    .scroll-thin::-webkit-scrollbar{width:6px;height:6px}
+    .scroll-thin::-webkit-scrollbar-track{background:transparent}
+    .scroll-thin::-webkit-scrollbar-thumb{background:rgba(227,27,109,.2);border-radius:3px}
+    .leaflet-container{background:var(--surface);font-family:'Manrope',system-ui,sans-serif;}
+    .mf-tip{background:rgba(255,255,255,.97);border:1px solid var(--border-soft);border-radius:8px;box-shadow:0 6px 20px rgba(17,17,17,.12);padding:10px 13px;font-family:'Manrope',sans-serif;font-size:12px;}
+    .mf-tip::before{display:none;}
+    th.sort{cursor:pointer;user-select:none;}
+    th.sort:hover{color:#E31B6D;}
+    th.sort.asc::after{content:' ↑';color:#E31B6D;}
+    th.sort.desc::after{content:' ↓';color:#E31B6D;}
+    tbody tr:hover{background:#fff8fc;}
+    .insight-card{border-left:3px solid;}
+    @keyframes ldot{0%,80%,100%{transform:scale(.4);opacity:.3}40%{transform:scale(1);opacity:1}}
+    @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+    .skeleton{background:linear-gradient(90deg,#fce7eb 0%,#ffe8ec 50%,#fce7eb 100%);background-size:200% 100%;animation:shimmer 1.4s infinite;border-radius:8px;}
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- LOADING -->
+<div id="mf-loading" style="position:fixed;inset:0;z-index:99999;background:#fff8f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;">
+  <div style="color:#E31B6D;font-size:40px;font-weight:700;letter-spacing:-1px;font-family:Georgia,serif;">BRAC</div>
+  <div style="font-family:Manrope,sans-serif;font-size:12px;font-weight:700;color:#5b3f45;letter-spacing:.08em;text-transform:uppercase;">Microfinance · Reading Live XLS</div>
+  <div style="display:flex;gap:6px;">
+    <div style="width:8px;height:8px;border-radius:50%;background:#E31B6D;animation:ldot 1.2s ease-in-out infinite;"></div>
+    <div style="width:8px;height:8px;border-radius:50%;background:#E31B6D;animation:ldot 1.2s ease-in-out .2s infinite;"></div>
+    <div style="width:8px;height:8px;border-radius:50%;background:#E31B6D;animation:ldot 1.2s ease-in-out .4s infinite;"></div>
+  </div>
+  <div id="mf-status" style="font-family:Manrope,sans-serif;font-size:11px;color:#aaa;letter-spacing:.04em;">Initialising…</div>
+  <div id="mf-err" style="display:none;max-width:520px;width:90%;padding:14px 18px;background:#fff0f0;border:1px solid #fca5a5;border-radius:10px;font-family:monospace;font-size:12px;color:#b91c1c;line-height:1.7;white-space:pre-wrap;"></div>
+</div>
+
+<!-- HEADER -->
+<header class="sticky top-0 z-40 bg-white/92 backdrop-blur border-b border-border-soft">
+  <div class="h-[60px] md:h-[72px] px-3 md:px-5 lg:px-8 flex items-center justify-between max-w-[1600px] mx-auto gap-2">
+    <div class="flex items-center gap-2 md:gap-3 min-w-0">
+      <a href="../dashboard.html"
+         class="inline-flex items-center gap-1.5 px-2.5 md:px-3 py-1.5 rounded-full bg-surface-low border border-border-soft hover:bg-magenta-pale hover:border-magenta-light hover:text-magenta-deep transition-all text-[12px] font-bold text-ink-mid shrink-0"
+         title="Back to Dashboard">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span class="hidden sm:inline">Dashboard</span>
+      </a>
+      <div class="hidden sm:block w-px h-5 bg-border-soft"></div>
+      <a href="../dashboard.html" class="shrink-0"><img src="../logo.png" alt="BRAC" class="h-7 md:h-8 w-auto" /></a>
+      <div class="hidden md:flex flex-col leading-tight pl-3 border-l border-border-soft min-w-0">
+        <span class="font-display text-[17px] font-semibold text-ink-soft">Microfinance</span>
+        <span class="text-[10px] tracking-[.08em] uppercase text-ink-muted font-medium truncate">FY 2025 · Live XLS · 64 Districts · 8 Divisions</span>
+      </div>
+      <span class="md:hidden font-display text-[15px] font-semibold text-ink-soft truncate">Microfinance</span>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="flex items-center gap-1.5 px-2 md:px-2.5 py-1 rounded-full bg-surface-low border border-border-soft text-[10px] font-bold text-ink-muted">
+        <span class="material-symbols-outlined text-[12px] text-success">fiber_manual_record</span>
+        <span id="hdr-badge" class="hidden sm:inline">Live XLS</span>
+        <span class="sm:hidden">Live</span>
+      </span>
+      <span id="hdr-time" class="hidden text-[10px] text-ink-muted"></span>
+    </div>
+  </div>
+</header>
+
+<!-- MOBILE FLOATING HOME BUTTON — visible only on small screens -->
+<a href="../dashboard.html"
+   class="md:hidden fixed bottom-5 right-5 z-[60] w-12 h-12 rounded-full bg-magenta text-white shadow-[0_6px_20px_rgba(186,0,86,0.35)] flex items-center justify-center hover:bg-magenta-deep active:scale-95 transition-all"
+   title="Back to Dashboard"
+   aria-label="Back to Dashboard">
+  <span class="material-symbols-outlined">home</span>
+</a>
+
+<!-- MAIN -->
+<main class="flex-1 max-w-[1400px] w-full mx-auto px-5 lg:px-8 py-6 flex flex-col gap-7">
+
+  <!-- HERO -->
+  <div class="pb-4 border-b border-border-soft flex flex-col md:flex-row md:items-end gap-3">
+    <div class="flex-1">
+      <div class="flex items-center gap-2.5 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-magenta-pale flex items-center justify-center">
+          <span class="material-symbols-outlined ms-fill text-magenta-deep" style="font-size:22px;">account_balance_wallet</span>
+        </div>
+        <h1 class="font-display text-[34px] font-semibold text-ink-soft leading-none">Microfinance</h1>
+        <span class="px-2 py-1 rounded-full bg-magenta-pale text-magenta-deep text-[10px] font-bold tracking-[.06em]">MF · SP-03</span>
+      </div>
+      <p class="text-[14px] text-ink-mid max-w-3xl leading-relaxed">BRAC's largest programme — financial inclusion through microloans, savings &amp; insurance for low-income households. All data loaded live from the operational Excel file.</p>
+    </div>
+    <div class="text-right shrink-0">
+      <div class="text-[10px] tracking-[.08em] uppercase font-bold text-ink-muted">Source</div>
+      <div class="text-[12px] text-ink-mid font-medium" id="src-file">DistrictWiseMFData_20250519_both.xlsx</div>
+    </div>
+  </div>
+
+  <!-- KPI STRIP -->
+  <div id="kpi" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 stagger"></div>
+
+  <!-- AUTO-INSIGHTS STRIP -->
+  <div id="insights" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+  <!-- MAP + PRODUCTS + PORTFOLIO -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <div class="lg:col-span-7 bg-white border border-border-soft rounded-2xl shadow-card overflow-hidden relative" style="min-height:460px;">
+      <div id="mf-map" class="absolute inset-0"></div>
+      <div class="absolute top-0 left-0 right-0 flex justify-between items-start px-3 py-2.5 z-[450] pointer-events-none"
+        style="background:linear-gradient(to bottom,rgba(255,255,255,.94) 0%,rgba(255,255,255,0) 100%);">
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[13px]" style="color:#E31B6D;">my_location</span>
+          <span style="font-family:Manrope,sans-serif;font-size:10px;font-weight:800;color:#27171b;letter-spacing:.08em;text-transform:uppercase;">Borrower Intensity · 64 Districts</span>
+        </div>
+      </div>
+      <div class="absolute bottom-3 left-3 z-[450] pointer-events-none">
+        <div class="flex gap-1 items-center">
+          <div style="display:flex;gap:3px;align-items:center;background:rgba(255,255,255,.88);padding:4px 8px;border-radius:6px;border:1px solid #E5E5E5;">
+            <div style="width:12px;height:8px;border-radius:2px;background:#FAD4E5;"></div><span style="font-family:Manrope;font-size:8px;color:#888;">&lt;40K</span>
+            <div style="width:12px;height:8px;border-radius:2px;background:#F4A0C0;margin-left:3px;"></div><span style="font-family:Manrope;font-size:8px;color:#888;">40–75K</span>
+            <div style="width:12px;height:8px;border-radius:2px;background:#E31B6D;margin-left:3px;"></div><span style="font-family:Manrope;font-size:8px;color:#888;">75–120K</span>
+            <div style="width:12px;height:8px;border-radius:2px;background:#B01255;margin-left:3px;"></div><span style="font-family:Manrope;font-size:8px;color:#888;">120–200K</span>
+            <div style="width:12px;height:8px;border-radius:2px;background:#7A0034;margin-left:3px;"></div><span style="font-family:Manrope;font-size:8px;color:#888;">&gt;200K</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="lg:col-span-5 flex flex-col gap-4">
+      <div id="products" class="bg-white border border-border-soft rounded-2xl shadow-card p-5"><div class="skeleton h-36"></div></div>
+      <div id="portfolio" class="bg-white border border-border-soft rounded-2xl shadow-card p-5 flex-1"><div class="skeleton h-28"></div></div>
+    </div>
+  </div>
+
+  <!-- BRANCH NETWORK -->
+  <div class="bg-white border border-border-soft rounded-2xl shadow-card p-6 flex flex-col gap-5">
+    <div>
+      <h3 class="font-display text-[22px] font-semibold text-ink-soft">Branch Network</h3>
+      <p class="text-[13px] text-ink-mid mt-0.5">The operational backbone of BRAC Microfinance — branches, managers, reach and proximity across Bangladesh.</p>
+    </div>
+    <div id="branch-network" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 stagger"></div>
+  </div>
+
+  <!-- DIVISION INTELLIGENCE -->
+  <div class="bg-white border border-border-soft rounded-2xl shadow-card p-6 flex flex-col gap-5">
+    <div>
+      <h3 class="font-display text-[22px] font-semibold text-ink-soft">Division Intelligence</h3>
+      <p class="text-[13px] text-ink-mid mt-0.5">All 8 divisions compared by scale, portfolio health, and operational efficiency.</p>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div>
+        <div class="text-[11px] tracking-[.08em] uppercase font-bold text-ink-muted mb-3">Borrowers by Division</div>
+        <canvas id="div-chart" style="max-height:280px;"></canvas>
+      </div>
+      <div id="div-table" class="overflow-auto scroll-thin"><div class="skeleton h-64"></div></div>
+    </div>
+  </div>
+
+  <!-- PERFORMANCE RANKINGS -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div id="rank-best" class="bg-white border border-border-soft rounded-2xl shadow-card p-5"></div>
+    <div id="rank-worst" class="bg-white border border-[#fca5a5] rounded-2xl shadow-card p-5"></div>
+    <div id="rank-eff" class="bg-white border border-border-soft rounded-2xl shadow-card p-5"></div>
+  </div>
+
+  <!-- DISTRICT TABLE -->
+  <div class="bg-white border border-border-soft rounded-2xl shadow-card overflow-hidden">
+    <div class="p-5 border-b border-border-soft flex flex-col sm:flex-row sm:items-center gap-3">
+      <div class="flex-1">
+        <h3 class="font-display text-[20px] font-semibold text-ink-soft">All 64 Districts — Full Data</h3>
+        <p class="text-[12px] text-ink-muted mt-0.5">Click column headers to sort · click a row to open full district profile</p>
+      </div>
+      <div class="flex gap-2 flex-wrap">
+        <div class="relative">
+          <span class="material-symbols-outlined text-ink-muted text-[15px] absolute left-2 top-1/2 -translate-y-1/2">search</span>
+          <input id="tbl-search" type="text" placeholder="Search…" autocomplete="off"
+            class="pl-7 pr-3 py-1.5 text-[11px] border border-border-soft rounded-lg bg-white focus:outline-none focus:border-magenta w-36" />
+        </div>
+        <select id="tbl-div" class="text-[11px] px-2 py-1.5 rounded-lg bg-white border border-border-soft text-ink-soft focus:outline-none focus:border-magenta">
+          <option value="">All Divisions</option>
+        </select>
+      </div>
+    </div>
+    <div class="overflow-x-auto scroll-thin" style="max-height:500px;overflow-y:auto;">
+      <table class="w-full text-left min-w-[1150px]">
+        <thead class="bg-surface-low sticky top-0 z-10">
+          <tr class="text-[10px] tracking-[.10em] uppercase text-ink-muted">
+            <th class="px-4 py-3 font-bold sort" data-col="name">District</th>
+            <th class="px-4 py-3 font-bold sort" data-col="division">Division</th>
+            <th class="px-4 py-3 font-bold text-right sort desc" data-col="borrowers">Borrowers</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="womenPct">Women %</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="outstanding">Outstanding ৳</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="odRatio">OD Ratio</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="clientsPerBranch">Clients/Branch</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="femaleStaffPct">Female Staff</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="po">Branches</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="avgTenure">Org Tenure</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="totalTickets">IT Tickets</th>
+            <th class="px-4 py-3 font-bold text-right sort" data-col="multiProgScore">Multi-Prog</th>
+          </tr>
+        </thead>
+        <tbody id="tbl-body" class="text-[13px]">
+          <tr><td colspan="12" class="px-4 py-8 text-center text-ink-muted">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="px-5 py-3 border-t border-border-soft flex justify-between items-center">
+      <span id="tbl-count" class="text-[11px] text-ink-muted">—</span>
+      <span class="text-[10px] text-ink-muted">Multi-Prog = max BRAC programmes in one branch</span>
+    </div>
+  </div>
+
+  <!-- WORKFORCE ANALYTICS -->
+  <div class="bg-white border border-border-soft rounded-2xl shadow-card p-6 flex flex-col gap-5">
+    <div>
+      <h3 class="font-display text-[22px] font-semibold text-ink-soft">Workforce &amp; Gender Analytics</h3>
+      <p class="text-[13px] text-ink-mid mt-0.5">Staff composition, female leadership, and the link between gender diversity and portfolio health.</p>
+    </div>
+    <div id="workforce" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 stagger"></div>
+    <div id="gender-insight" class="mt-1"></div>
+  </div>
+
+  <!-- RESEARCH INSIGHTS -->
+  <div class="bg-white border border-border-soft rounded-2xl shadow-card p-6 flex flex-col gap-5">
+    <div>
+      <h3 class="font-display text-[22px] font-semibold text-ink-soft">Research Insights</h3>
+      <p class="text-[13px] text-ink-mid mt-0.5">Findings from MF Insights Analytics Study (Aug 2025) — 44-page research across all branches.</p>
+    </div>
+    <div id="research-insights" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    <!-- Female Hiring Trend Chart -->
+    <div>
+      <div class="text-[11px] tracking-[.08em] uppercase font-bold text-ink-muted mb-3">Female Hiring Trend 2010–2025</div>
+      <canvas id="hiring-chart" style="max-height:200px;"></canvas>
+    </div>
+  </div>
+
+  <!-- OPERATIONAL PULSE -->
+  <div>
+    <h3 class="font-display text-[22px] font-semibold text-ink-soft mb-1">Operational Pulse</h3>
+    <p class="text-[13px] text-ink-mid mb-4">Branch efficiency, technology health, and multi-programme convergence across the MF network.</p>
+    <div id="ops" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 stagger"></div>
+  </div>
+
+  <!-- STRATEGIC ALIGNMENT -->
+  <div id="alignment" class="bg-white border border-border-soft rounded-2xl shadow-card p-6"></div>
+
+</main>
+
+<footer class="bg-white border-t border-border-soft mt-auto">
+  <div class="max-w-[1400px] mx-auto px-5 lg:px-8 py-4 flex justify-between items-center text-[12px] text-ink-muted">
+    <span><span class="font-bold text-ink-mid">© 2026 BRAC</span> · Microfinance Deep Dive</span>
+    <a href="../dashboard.html" class="hover:text-magenta transition flex items-center gap-1">
+      <span class="material-symbols-outlined text-[14px]">dashboard</span> Dashboard
+    </a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+/* ── RESEARCH INSIGHTS DATA ── */
+const MF_INSIGHTS = {
+  genderByProduct: { dabi: 44, progoti: 26, bracSafeSave: 92 },
+  optimalBranchSize: { min: 15, max: 20 },
+  optimalFemaleRatio: { min: 40, max: 60 },
+  optimalStaffAge: { min: 35, max: 40 },
+  lisaClusters: { HH: 699, HL: 1086 },
+  riskHotspots: ['Central-2', 'North East'],
+  giniOD: {
+    mostEqual:   { region: 'West-2',    val: 0.14 },
+    mostUnequal: { region: 'North East', val: 0.53 },
+  },
+  hiringTrend: [
+    {year:2010,pct:23},{year:2011,pct:34},{year:2012,pct:40},
+    {year:2013,pct:38},{year:2014,pct:44},{year:2015,pct:38},
+    {year:2016,pct:35},{year:2017,pct:43},{year:2018,pct:31},
+    {year:2019,pct:37},{year:2020,pct:55},{year:2021,pct:48},
+    {year:2022,pct:43},{year:2023,pct:38},{year:2024,pct:47},
+    {year:2025,pct:53},
+  ],
+};
+
+/* ── STATE ── */
+const S = {
+  districts: [], divisions: [], geojson: null,
+  map: null, choropleth: null, divChart: null,
+  sort: { col:'borrowers', asc:false }, search:'', divFilter:'',
+};
+
+/* ── FORMATTERS ── */
+const fmt = n => {
+  if (n==null||isNaN(n)) return '—';
+  if (n>=1e9) return (n/1e9).toFixed(2).replace(/\.?0+$/,'')+'B';
+  if (n>=1e6) return (n/1e6).toFixed(2).replace(/\.?0+$/,'')+'M';
+  if (n>=1e3) return (n/1e3).toFixed(1).replace(/\.0$/,'')+'K';
+  return Math.round(n).toLocaleString();
+};
+const fmtF  = n => n ? Math.round(n).toLocaleString() : '—';
+const fmtPct= n => (n==null||isNaN(n)) ? '—' : Math.round(n)+'%';
+const fmtBDT= n => {
+  if (!n||isNaN(n)) return '৳ —';
+  if (n>=1e9) return '৳ '+(n/1e9).toFixed(2)+'B';
+  if (n>=1e7) return '৳ '+(n/1e7).toFixed(1)+' Cr';
+  if (n>=1e6) return '৳ '+(n/1e6).toFixed(1)+'M';
+  return '৳ '+fmtF(n);
+};
+const fmtOD = r => (r==null||isNaN(r)) ? '—' : (r*100).toFixed(1)+'%';
+const esc   = s => String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const odCol = r => r==null?'#888':r<.05?'#2E7D5B':r<.10?'#B45309':'#DC2626';
+const odLbl = r => r==null?'—':r<.05?'Healthy':r<.10?'Watch':'At Risk';
+const odBg  = r => r==null?'#88882a':r<.05?'#2E7D5B22':r<.10?'#B4530922':'#DC262622';
+const borrowCol = v => !v?'#F5F5F5':v>=200000?'#7A0034':v>=120000?'#B01255':v>=75000?'#E31B6D':v>=40000?'#F4A0C0':'#FAD4E5';
+
+function countUp(el, target, dur=1200) {
+  if (!el) return;
+  const s=performance.now(), from=+el.dataset.target||0;
+  el.dataset.target=target;
+  if (target===from){el.textContent=fmt(target);return;}
+  (function tick(now){
+    const t=Math.min((now-s)/dur,1), e=1-Math.pow(1-t,3);
+    el.textContent=fmt(from+(target-from)*e);
+    if(t<1)requestAnimationFrame(tick); else el.textContent=fmt(target);
+  })(performance.now());
+}
+
+/* ── GEO NAME MATCHING (mirrors maps.js) ── */
+const normName = s => (s||'').toLowerCase().replace(/[''`''']/g,'').replace(/[^a-z0-9]/g,'');
+const GEO_ALIASES = {
+  'chapainawabganj':'Chapainawabganj','chapainawabgonj':'Chapainawabganj','nawabganj':'Chapainawabganj',
+  'coxsbazar':"Cox's Bazar",'coxbazar':"Cox's Bazar",
+  'maulvibazar':'Moulivibazar','moulavibazar':'Moulivibazar','moulvibazar':'Moulivibazar',
+  'lakshmipur':'Laxmipur','jhalakati':'Jhalokati','jhalokathi':'Jhalokati',
+  'cumilla':'Comilla','comilla':'Comilla',
+  'kishoregonj':'Kishoreganj','brahmanbaria':'Brahamanbaria','brahmonbaria':'Brahamanbaria',
+  'sunamgonj':'Sunamganj','habigonj':'Habiganj','madaripur':'Madaripur',
+};
+function resolveGeo(raw, names) {
+  if (!raw) return null;
+  const n=normName(raw);
+  if (GEO_ALIASES[n]) return GEO_ALIASES[n];
+  const ex=names.find(d=>normName(d)===n);
+  if (ex) return ex;
+  return names.find(d=>{const nd=normName(d);return(n.length>4&&nd.startsWith(n.slice(0,5)))||(nd.length>4&&n.startsWith(nd.slice(0,5)));})||null;
+}
+
+/* ── BUILD MERGED DATASET ── */
+function buildData(rawJson, xlsData) {
+  const xl={};
+  xlsData.forEach(r=>{const c=(r['District_Code']||'').trim();if(c)xl[c]=r;});
+  const xn=(code,col,def=null)=>{const r=xl[code];if(!r)return def;const v=r[col];return(v!=null&&v!=='')?(+v):(def);};
+
+  const map={};
+  rawJson.filter(r=>r.programmes==='MF').forEach(r=>{
+    const c=r.district_code;if(!c)return;
+    if(!map[c])map[c]={code:c,name:r.district,division:r.division,lat:r.district_lat,lng:r.district_long,
+      borrowers:0,women:0,dabi:0,progoti:0,loanAmt:0,offices:0,vos:0};
+    const d=map[c], mr=r.metric_rename||'', dg=r.disaggregation||'';
+    if(mr==='#Total borrowers'&&dg==='Total')           d.borrowers=r.value||0;
+    if(mr==='#Total women borrowers'&&dg==='Female')     d.women=r.value||0;
+    if(mr==='#Borrowers (Dabi)'&&dg==='Total')           d.dabi=r.value||0;
+    if(mr==='#Borrowers (Progoti)'&&dg==='Total')        d.progoti=r.value||0;
+    if(mr==="#Total women borrowers' loan amount")        d.loanAmt=r.value||0;
+    if(mr==='#Office')                                    d.offices=r.value||0;
+    if(mr==='#VO')                                        d.vos=r.value||0;
+  });
+
+  return Object.values(map).map(d=>{
+    const c=d.code;
+    const staffT=xn(c,'B T Staff',0)||1;
+    const staffF=xn(c,'B Staff F',0);
+    const bm    =xn(c,'Branch Manager',0)||1;
+    const fl    =xn(c,'Female Lead Branch',0);
+    const borr  =xn(c,'B T Borrower',0);
+    const client=xn(c,'B T Client',0)||1;
+    const hrCost=xn(c,'Branch HR Cost',0);
+    return {
+      ...d,
+      womenPct:   d.borrowers>0?(d.women/d.borrowers)*100:0,
+      outstanding: xn(c,'B T Outstanding',0),
+      savings:     xn(c,'B T Savings',0),
+      clients:     xn(c,'B T Client',0),
+      odRatio:     xn(c,'Avg. B OD OS Ratio'),
+      odAmount:    xn(c,'B T Od',0),
+      staffTotal:  staffT,
+      staffF:      staffF,
+      staffM:      xn(c,'B Staff M',0),
+      femaleLeadBranch: fl,
+      branchManager:    bm,
+      femaleStaffPct:   (staffF/staffT)*100,
+      femaleLeadPct:    (fl/bm)*100,
+      clientsPerBranch: xn(c,'Avg. No Of Total Client'),
+      hrCostPerClient:  client>0 ? (hrCost/(client/1000)) : null,  // cost (K BDT) per 1000 clients
+      borrowerPenetration: (borr/client)*100,
+      coverageDensity:  (()=>{const a=xn(c,'Area Sqkm',0);return a>0?(d.borrowers/a):null;})(),
+      avgYearsOperated: xn(c,'Avg. Years Branch operated'),
+      avgTenure:        xn(c,'Avg. Tenure Org Avg'),
+      avgBandwidth:     xn(c,'Avg. Current Bandwidth Mbps'),
+      avgDowntime:      xn(c,'Avg. Average Downtime (%)'),
+      multiProgScore:       xn(c,'Max. Bno Brac Proggramme',0),
+      totalTickets:         xn(c,'Total Tickets',0),
+      hrCost:               xn(c,'Branch HR Cost',0),
+      po:                   xn(c,'PO',0),
+      regionalManager:      xn(c,'Regional Manager',0),
+      areaManager:          xn(c,'Area Manager',0),
+      branchToCommunityDist:xn(c,'Avg. Branch 2 Community distance'),
+      avgJoiningAge:        xn(c,'Avg. Avg Joinning Age'),
+      avgAge:               xn(c,'Avg. Age Avg'),
+      avgEducation:         xn(c,'Avg. Standard Educational Level'),
+      avgBranchTenure:      xn(c,'Avg. Tenure current B'),
+      hrCostF:              xn(c,'Branch HR Cost Female',0),
+      hrCostM:              xn(c,'Branch HR Cost Male',0),
+    };
+  }).sort((a,b)=>b.borrowers-a.borrowers);
+}
+
+/* ── GROUP BY DIVISION ── */
+function groupDivisions(districts) {
+  const m={};
+  districts.forEach(d=>{
+    if(!m[d.division])m[d.division]={name:d.division,dists:[],
+      borrowers:0,outstanding:0,savings:0,clients:0,staffF:0,staffT:0,fl:0,bm:0,
+      ods:[],cpb:[],tenures:[],tickets:0};
+    const v=m[d.division];
+    v.dists.push(d);
+    v.borrowers+=d.borrowers; v.outstanding+=d.outstanding||0;
+    v.savings+=d.savings||0;  v.clients+=d.clients||0;
+    v.staffF+=d.staffF||0;    v.staffT+=d.staffTotal||0;
+    v.fl+=d.femaleLeadBranch||0; v.bm+=d.branchManager||0;
+    v.tickets+=d.totalTickets||0;
+    if(d.odRatio!=null) v.ods.push(d.odRatio);
+    if(d.clientsPerBranch!=null) v.cpb.push(d.clientsPerBranch);
+    if(d.avgTenure!=null) v.tenures.push(d.avgTenure);
+  });
+  const avg=(arr)=>arr.length?arr.reduce((s,v)=>s+v,0)/arr.length:null;
+  return Object.values(m).map(v=>({
+    ...v, count:v.dists.length,
+    avgOD:     avg(v.ods),
+    avgCPB:    avg(v.cpb),
+    avgTenure: avg(v.tenures),
+    fStaffPct: v.staffT>0?(v.staffF/v.staffT)*100:0,
+    fLeadPct:  v.bm>0?(v.fl/v.bm)*100:0,
+  })).sort((a,b)=>b.borrowers-a.borrowers);
+}
+
+/* ── RENDER KPI STRIP ── */
+function renderKPIs() {
+  const d=S.districts;
+  const totB=d.reduce((s,x)=>s+x.borrowers,0);
+  const totW=d.reduce((s,x)=>s+x.women,0);
+  const totL=d.reduce((s,x)=>s+x.loanAmt,0);
+  const totO=d.reduce((s,x)=>s+(x.outstanding||0),0);
+  const totS=d.reduce((s,x)=>s+(x.savings||0),0);
+  const wPct=totB>0?Math.round((totW/totB)*100):0;
+  const kpis=[
+    {icon:'groups',       label:'Total Borrowers',    bg:'bg-magenta border-magenta-deep', tc:'text-white', sc:'text-white/80', ic:'text-white',  badge:null,        val:totB,  sub:`${fmtF(totB)} people`},
+    {icon:'female',       label:'Women Borrowers',    bg:'bg-white border-border-soft',    tc:'text-magenta',sc:'text-ink-mid', ic:'text-magenta', badge:'Women',     val:totW,  sub:`${wPct}% of borrowers`},
+    {icon:'payments',     label:"Women's Loans",      bg:'bg-white border-border-soft',    tc:'text-magenta',sc:'text-magenta', ic:'text-magenta', badge:'BDT',       val:null,  bdt:totL,  sub:fmtBDT(totL)},
+    {icon:'account_balance',label:'Outstanding',      bg:'bg-white border-border-soft',    tc:'text-magenta',sc:'text-magenta', ic:'text-magenta', badge:'Portfolio', val:null,  bdt:totO,  sub:fmtBDT(totO)},
+    {icon:'savings',      label:'Savings Mobilised',  bg:'bg-white border-border-soft',    tc:'text-success',sc:'text-ink-mid', ic:'text-success', badge:'Savings',   val:null,  bdt:totS,  sub:fmtBDT(totS)},
+    {icon:'location_on',  label:'Districts Active',   bg:'bg-white border-border-soft',    tc:'text-ink-soft',sc:'text-ink-mid',ic:'text-magenta', badge:'All BD',    val:d.length, sub:'All 64 districts'},
+  ];
+  const el=document.getElementById('kpi');
+  el.innerHTML=kpis.map((k,i)=>`
+    <div class="${k.bg} border rounded-xl p-4 shadow-card card-hover">
+      <div class="flex items-start justify-between mb-2">
+        <span class="material-symbols-outlined ${k.ic} text-[22px]">${k.icon}</span>
+        ${k.badge?`<span class="text-[9px] tracking-[.10em] uppercase font-bold px-1.5 py-0.5 rounded-full ${k.bg.includes('magenta')?'bg-white/20 text-white':'bg-magenta-pale text-magenta-deep'}">${k.badge}</span>`:''}
+      </div>
+      ${k.val!=null?`<div class="font-display text-[26px] font-bold ${k.tc} tabular" data-kpi="${i}">0</div>`
+                  :`<div class="font-display text-[20px] font-bold ${k.sc} tabular">${k.sub}</div>`}
+      ${k.val!=null?`<div class="text-[11px] ${k.sc} mt-0.5">${k.sub}</div>`
+                  :`<div class="text-[10px] ${k.bg.includes('magenta')?'text-white/70':'text-ink-muted'} mt-0.5">${k.label}</div>`}
+    </div>`).join('');
+  kpis.forEach((k,i)=>{if(k.val!=null){const el2=el.querySelector(`[data-kpi="${i}"]`);if(el2)countUp(el2,k.val);}});
+}
+
+/* ── RENDER INSIGHTS STRIP ── */
+function renderInsights() {
+  const d=S.districts;
+  const healthyCount=d.filter(x=>x.odRatio!=null&&x.odRatio<.05).length;
+  const atRisk=d.filter(x=>x.odRatio!=null&&x.odRatio>=.10).length;
+  const bestDiv=S.divisions[0];
+  const topBorr=d[0];
+  const topEff=[...d].filter(x=>x.clientsPerBranch).sort((a,b)=>b.clientsPerBranch-a.clientsPerBranch)[0];
+  const mymen=S.divisions.find(v=>v.name==='Mymensingh');
+  const rajsh=S.divisions.find(v=>v.name==='Rajshahi');
+  const sylhet=S.divisions.find(v=>v.name==='Sylhet');
+  const cards=[
+    {
+      color:'#2E7D5B', icon:'verified',
+      title:'Portfolio Health',
+      body:`<span style="font-size:22px;font-weight:700;font-family:Newsreader,serif;color:#2E7D5B;">${healthyCount}</span> of 64 districts have OD ratio below 5% — healthy portfolio.`,
+      note:`${atRisk} district${atRisk!==1?'s':''} need attention (OD ≥ 10%)`,
+    },
+    {
+      color:'#7C3AED', icon:'star',
+      title:'Champion Divisions',
+      body:`Mymensingh &amp; Sylhet lead with avg OD below 3% — the most financially sound regions in the network.`,
+      note:`Mymensingh avg OD: ${mymen?fmtOD(mymen.avgOD):'—'} · Sylhet: ${sylhet?fmtOD(sylhet.avgOD):'—'}`,
+    },
+    {
+      color:'#E31B6D', icon:'location_city',
+      title:'Scale Leader',
+      body:`<strong>${esc(topBorr.name)}</strong> district leads with <span style="font-weight:700;color:#E31B6D;">${fmt(topBorr.borrowers)}</span> borrowers — the largest MF hub in Bangladesh.`,
+      note:`Outstanding: ${fmtBDT(topBorr.outstanding)}`,
+    },
+    {
+      color:'#0891B2', icon:'speed',
+      title:'Efficiency Champion',
+      body:`<strong>${esc(topEff?.name||'—')}</strong> averages <span style="font-weight:700;color:#0891B2;">${topEff?.clientsPerBranch?.toFixed(1)||'—'}</span> clients/branch — highest branch productivity nationally.`,
+      note:`Rajshahi avg OD ${rajsh?fmtOD(rajsh.avgOD):'—'} — highest risk division`,
+    },
+  ];
+  document.getElementById('insights').innerHTML=cards.map(c=>`
+    <div class="bg-white border border-border-soft rounded-xl p-4 shadow-card insight-card" style="border-left-color:${c.color};">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="material-symbols-outlined text-[18px]" style="color:${c.color};">${c.icon}</span>
+        <span class="text-[11px] tracking-[.08em] uppercase font-bold text-ink-muted">${c.title}</span>
+      </div>
+      <p class="text-[13px] text-ink-mid leading-relaxed">${c.body}</p>
+      <p class="text-[11px] text-ink-muted mt-2">${c.note}</p>
+    </div>`).join('');
+}
+
+/* ── RENDER MAP ── */
+function renderMap() {
+  if(!S.geojson)return;
+  const el=document.getElementById('mf-map');if(!el)return;
+  if(S.map){S.map.remove();S.map=null;S.choropleth=null;}
+  const map=L.map('mf-map',{zoomControl:true,attributionControl:false});S.map=map;
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:12,minZoom:5,detectRetina:true}).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:12,minZoom:5,opacity:.75,detectRetina:true}).addTo(map);
+  const names=S.districts.map(d=>d.name);
+  const byName={};S.districts.forEach(d=>{byName[d.name]=d;});
+  S.choropleth=L.geoJSON(S.geojson,{
+    style(f){
+      const raw=f.properties.NAME_3||f.properties.NAME_2||f.properties.name||'';
+      const res=resolveGeo(raw,names);
+      const dist=res?byName[res]:null;
+      return{fillColor:borrowCol(dist?.borrowers||0),fillOpacity:.82,color:'#fff',weight:1.2,opacity:.6};
+    },
+    onEachFeature(f,layer){
+      const raw=f.properties.NAME_3||f.properties.NAME_2||f.properties.name||'';
+      const res=resolveGeo(raw,names);const dist=res?byName[res]:null;
+      const name=dist?dist.name:raw;
+      layer.bindTooltip(`
+        <div style="min-width:175px;">
+          <div style="font-weight:700;font-size:13px;color:#27171b;margin-bottom:5px;">${esc(name)}</div>
+          <div style="font-size:11px;color:#5b3f45;margin-bottom:2px;"><span style="font-weight:700;color:#E31B6D;">${fmt(dist?.borrowers||0)}</span> borrowers</div>
+          <div style="font-size:11px;color:#888;">${Math.round(dist?.womenPct||0)}% women</div>
+          <div style="font-size:11px;color:#888;">OD: <span style="color:${odCol(dist?.odRatio)};font-weight:700;">${fmtOD(dist?.odRatio)}</span></div>
+          <div style="font-size:11px;color:#888;">Outstanding: ${fmtBDT(dist?.outstanding||0)}</div>
+          <div style="font-size:11px;color:#888;">Clients/branch: ${dist?.clientsPerBranch?.toFixed(1)||'—'}</div>
+        </div>`,{className:'mf-tip',sticky:true});
+      layer.on({
+        mouseover(e){e.target.setStyle({weight:2.5,color:'#E31B6D',fillOpacity:.92});},
+        mouseout(e){S.choropleth.resetStyle(e.target);},
+        click(){if(dist)hlRow(dist.code);},
+      });
+    },
+  }).addTo(map);
+  map.fitBounds([[20.60,87.90],[26.70,92.80]]);
+}
+function hlRow(code){
+  const r=document.querySelector(`[data-code="${CSS.escape(code)}"]`);
+  if(!r)return;
+  r.scrollIntoView({behavior:'smooth',block:'center'});
+  r.style.background='#FAD4E5';
+  setTimeout(()=>{r.style.background='';},2000);
+}
+
+/* ── RENDER PRODUCTS ── */
+function renderProducts() {
+  const d=S.districts;
+  const totD=d.reduce((s,x)=>s+x.dabi,0), totP=d.reduce((s,x)=>s+x.progoti,0);
+  const tot=totD+totP;
+  const pD=tot>0?(totD/tot)*100:0, pP=tot>0?(totP/tot)*100:0;
+  document.getElementById('products').innerHTML=`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-display text-[18px] font-semibold text-ink-soft">Dabi vs Progoti</h3>
+      <span class="text-[10px] tracking-[.06em] uppercase font-bold text-ink-muted">2 products</span>
+    </div>
+    <p class="text-[12px] text-ink-muted mb-4">Dabi: grassroots microfinance. Progoti: enterprise-scale loans for growing households.</p>
+    <div class="flex flex-col gap-3">
+      ${[['Dabi',totD,pD,'#E31B6D'],['Progoti',totP,pP,'#F4A0C0']].map(([n,v,p,c])=>`
+      <div>
+        <div class="flex justify-between items-baseline mb-1">
+          <span class="text-[12px] font-bold text-ink-soft">${n}</span>
+          <span class="font-display text-[18px] font-bold tabular" style="color:${c};">${fmt(v)}</span>
+        </div>
+        <div class="w-full h-3 bg-surface-low rounded-full overflow-hidden">
+          <div class="bar-fill h-3 rounded-full" style="--w:${p.toFixed(1)}%;background:${c};"></div>
+        </div>
+        <div class="text-[10px] text-ink-muted mt-0.5">${Math.round(p)}% of total · ${fmtF(v)} borrowers</div>
+      </div>`).join('')}
+    </div>`;
+  requestAnimationFrame(()=>document.querySelectorAll('#products .bar-fill').forEach(b=>b.classList.add('animate')));
+}
+
+/* ── RENDER PORTFOLIO ── */
+function renderPortfolio() {
+  const d=S.districts;
+  const totO=d.reduce((s,x)=>s+(x.outstanding||0),0);
+  const totS=d.reduce((s,x)=>s+(x.savings||0),0);
+  const totOD=d.reduce((s,x)=>s+(x.odAmount||0),0);
+  const ods=d.map(x=>x.odRatio).filter(v=>v!=null&&!isNaN(v));
+  const avgOD=ods.length?ods.reduce((s,v)=>s+v,0)/ods.length:null;
+  const sr=totO>0?(totS/totO)*100:0;
+  const stat=(lbl,val,sub,col)=>`
+    <div class="flex items-start justify-between py-2.5 border-b border-border-soft last:border-0">
+      <div>
+        <div class="text-[10px] tracking-[.07em] uppercase font-bold text-ink-muted">${lbl}</div>
+        <div class="font-display text-[18px] font-bold tabular mt-0.5" style="color:${col||'#27171b'};">${val}</div>
+      </div>
+      <div class="text-right text-[11px] text-ink-muted mt-1">${sub}</div>
+    </div>`;
+  document.getElementById('portfolio').innerHTML=`
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-display text-[18px] font-semibold text-ink-soft">Portfolio Health</h3>
+      <span class="text-[10px] px-2 py-0.5 rounded-full font-bold" style="background:${odBg(avgOD)};color:${odCol(avgOD)};">${odLbl(avgOD)}</span>
+    </div>
+    ${stat('Outstanding Portfolio', fmtBDT(totO), 'Active loan book', '#E31B6D')}
+    ${stat('Savings Mobilised',     fmtBDT(totS), `${sr.toFixed(1)}% of outstanding`, '#2E7D5B')}
+    ${stat('Overdue Amount',        fmtBDT(totOD),'Avg '+fmtOD(avgOD)+' OD/OS ratio', odCol(avgOD))}`;
+}
+
+/* ── RENDER DIVISION CHART + TABLE ── */
+function renderDivisions() {
+  const divs=S.divisions;
+  const maxB=Math.max(...divs.map(d=>d.borrowers));
+  const DIV_COLORS=['#E31B6D','#7C3AED','#0891B2','#15803D','#D97706','#DC2626','#0D9488','#B01255'];
+
+  // Table
+  document.getElementById('div-table').innerHTML=`
+    <div class="text-[11px] tracking-[.08em] uppercase font-bold text-ink-muted mb-3">Division Summary</div>
+    <div class="overflow-auto scroll-thin">
+      <table class="w-full text-left">
+        <thead><tr class="text-[10px] tracking-[.08em] uppercase text-ink-muted border-b border-border-soft">
+          <th class="py-2 pr-3 font-bold">Division</th>
+          <th class="py-2 px-2 font-bold text-right">Dist.</th>
+          <th class="py-2 px-2 font-bold text-right">Borrowers</th>
+          <th class="py-2 px-2 font-bold text-right">Outstanding</th>
+          <th class="py-2 px-2 font-bold text-right">Avg OD</th>
+          <th class="py-2 pl-2 font-bold text-right">F.Staff%</th>
+        </tr></thead>
+        <tbody>
+          ${divs.map((dv,i)=>`
+          <tr class="border-b border-border-soft/50 last:border-0 text-[12px]">
+            <td class="py-2 pr-3 font-bold" style="color:${DIV_COLORS[i%DIV_COLORS.length]};">${esc(dv.name)}</td>
+            <td class="py-2 px-2 text-right text-ink-muted">${dv.count}</td>
+            <td class="py-2 px-2 text-right font-bold tabular text-ink-soft">${fmt(dv.borrowers)}</td>
+            <td class="py-2 px-2 text-right tabular text-ink-mid">${fmtBDT(dv.outstanding)}</td>
+            <td class="py-2 px-2 text-right tabular font-bold" style="color:${odCol(dv.avgOD)};">${fmtOD(dv.avgOD)}</td>
+            <td class="py-2 pl-2 text-right tabular text-ink-mid">${Math.round(dv.fStaffPct)}%</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
+
+  // Chart.js horizontal bar
+  const canvas=document.getElementById('div-chart');
+  if(!canvas)return;
+  if(S.divChart){S.divChart.destroy();S.divChart=null;}
+  S.divChart=new Chart(canvas,{
+    type:'bar',
+    data:{
+      labels:divs.map(d=>d.name),
+      datasets:[{
+        label:'Borrowers',
+        data:divs.map(d=>d.borrowers),
+        backgroundColor:DIV_COLORS.slice(0,divs.length),
+        borderRadius:5,
+        borderSkipped:false,
+      }],
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label(ctx){
+              const dv=S.divisions[ctx.dataIndex];
+              return[
+                ` Borrowers: ${fmt(ctx.raw)}`,
+                ` Outstanding: ${fmtBDT(dv.outstanding)}`,
+                ` Avg OD: ${fmtOD(dv.avgOD)}`,
+                ` Clients/branch: ${dv.avgCPB?.toFixed(1)||'—'}`,
+              ];
+            },
+          },
+          backgroundColor:'rgba(255,255,255,.97)',borderColor:'#E5E5E5',borderWidth:1,
+          titleColor:'#27171b',bodyColor:'#5b3f45',padding:10,
+        },
+      },
+      scales:{
+        x:{grid:{color:'rgba(0,0,0,.04)'},ticks:{font:{size:10},color:'#888',callback:v=>fmt(v)}},
+        y:{grid:{display:false},ticks:{font:{size:11,weight:'600'},color:'#27171b'}},
+      },
+    },
+  });
+}
+
+/* ── RENDER PERFORMANCE RANKINGS ── */
+function renderRankings() {
+  const d=S.districts;
+  const top5OD=[...d].filter(x=>x.odRatio!=null).sort((a,b)=>a.odRatio-b.odRatio).slice(0,5);
+  const bot5OD=[...d].filter(x=>x.odRatio!=null).sort((a,b)=>b.odRatio-a.odRatio).slice(0,5);
+  const top5EFF=[...d].filter(x=>x.clientsPerBranch!=null).sort((a,b)=>b.clientsPerBranch-a.clientsPerBranch).slice(0,5);
+  const row=(d,metric,col,fmt2)=>`
+    <div class="flex items-center justify-between py-2 border-b border-border-soft/50 last:border-0">
+      <div>
+        <div class="text-[13px] font-medium text-ink-soft">${esc(d.name)}</div>
+        <div class="text-[10px] text-ink-muted">${esc(d.division)}</div>
+      </div>
+      <span class="font-bold text-[13px] tabular" style="color:${col};">${fmt2(metric)}</span>
+    </div>`;
+  document.getElementById('rank-best').innerHTML=`
+    <div class="flex items-center gap-2 mb-3">
+      <span class="material-symbols-outlined text-[18px] text-success">verified</span>
+      <div>
+        <div class="text-[12px] font-bold text-ink-soft">Portfolio Champions</div>
+        <div class="text-[10px] text-ink-muted">Lowest OD ratio — healthiest portfolios</div>
+      </div>
+    </div>
+    ${top5OD.map(x=>row(x,x.odRatio,'#2E7D5B',fmtOD)).join('')}`;
+  document.getElementById('rank-worst').innerHTML=`
+    <div class="flex items-center gap-2 mb-3">
+      <span class="material-symbols-outlined text-[18px]" style="color:#DC2626;">warning</span>
+      <div>
+        <div class="text-[12px] font-bold text-ink-soft">Needs Attention</div>
+        <div class="text-[10px] text-ink-muted">Highest OD ratio — portfolio stress</div>
+      </div>
+    </div>
+    ${bot5OD.map(x=>row(x,x.odRatio,odCol(x.odRatio),fmtOD)).join('')}`;
+  document.getElementById('rank-eff').innerHTML=`
+    <div class="flex items-center gap-2 mb-3">
+      <span class="material-symbols-outlined text-[18px]" style="color:#0891B2;">speed</span>
+      <div>
+        <div class="text-[12px] font-bold text-ink-soft">Efficiency Leaders</div>
+        <div class="text-[10px] text-ink-muted">Most clients per branch</div>
+      </div>
+    </div>
+    ${top5EFF.map(x=>row(x,x.clientsPerBranch,'#0891B2',v=>`${v.toFixed(1)}/br`)).join('')}`;
+}
+
+/* ── RENDER BRANCH NETWORK ── */
+function renderBranchNetwork() {
+  const d=S.districts;
+  const totBranches=d.reduce((s,x)=>s+(x.po||0),0);
+  const totBM=d.reduce((s,x)=>s+(x.branchManager||0),0);
+  const totRM=d.reduce((s,x)=>s+(x.regionalManager||0),0);
+  const bcd=d.map(x=>x.branchToCommunityDist).filter(v=>v!=null&&!isNaN(v));
+  const avgBCD=bcd.length?bcd.reduce((s,v)=>s+v,0)/bcd.length:null;
+  const yrs=d.map(x=>x.avgYearsOperated).filter(v=>v!=null&&!isNaN(v));
+  const avgYrs=yrs.length?yrs.reduce((s,v)=>s+v,0)/yrs.length:null;
+  const cards=[
+    {icon:'store',        color:'#E31B6D', label:'Total Branches',       main:fmt(totBranches),                          sub:'MF branches nationwide'},
+    {icon:'manage_accounts',color:'#7C3AED',label:'Branch Managers',     main:fmt(totBM),                                sub:'Field leadership'},
+    {icon:'corporate_fare',color:'#0891B2', label:'Regional Managers',   main:fmt(totRM),                                sub:'Regional oversight'},
+    {icon:'history',      color:'#15803D', label:'Avg Branch Age',        main:avgYrs!=null?avgYrs.toFixed(1)+' yrs':'—', sub:'Years in operation'},
+    {icon:'social_distance',color:'#D97706',label:'Community Distance',   main:avgBCD!=null?(avgBCD/1000).toFixed(1)+' km':'—',sub:'Avg branch-to-community'},
+  ];
+  document.getElementById('branch-network').innerHTML=cards.map(c=>`
+    <div class="bg-surface-low border border-border-soft rounded-xl p-4 card-hover text-center">
+      <span class="material-symbols-outlined text-[28px] mb-2 block" style="color:${c.color};">${c.icon}</span>
+      <div class="font-display text-[24px] font-bold tabular" style="color:${c.color};">${c.main}</div>
+      <div class="text-[11px] font-bold text-ink-soft mt-0.5">${c.label}</div>
+      <div class="text-[10px] text-ink-muted mt-0.5">${c.sub}</div>
+    </div>`).join('');
+}
+
+/* ── RENDER DISTRICT TABLE ── */
+function renderTable() {
+  const sv=S.search.toLowerCase(), dv=S.divFilter;
+  let rows=S.districts.slice();
+  if(sv) rows=rows.filter(d=>d.name.toLowerCase().includes(sv)||d.division.toLowerCase().includes(sv));
+  if(dv) rows=rows.filter(d=>d.division===dv);
+  const{col,asc}=S.sort;
+  rows.sort((a,b)=>{
+    const av=a[col],bv=b[col];
+    if(av==null&&bv==null)return 0; if(av==null)return 1; if(bv==null)return-1;
+    return typeof av==='string'?(asc?av.localeCompare(bv):bv.localeCompare(av)):(asc?av-bv:bv-av);
+  });
+  const body=document.getElementById('tbl-body');
+  if(!rows.length){body.innerHTML=`<tr><td colspan="9" class="px-4 py-8 text-center text-ink-muted">No match</td></tr>`;return;}
+  body.innerHTML=rows.map(d=>`
+    <tr class="border-t border-border-soft cursor-pointer transition-colors" data-code="${esc(d.code)}">
+      <td class="px-4 py-2.5 font-medium text-ink-soft">${esc(d.name)}</td>
+      <td class="px-4 py-2.5 text-ink-muted text-[12px]">${esc(d.division)}</td>
+      <td class="px-4 py-2.5 text-right font-bold text-magenta tabular">${fmt(d.borrowers)}</td>
+      <td class="px-4 py-2.5 text-right tabular">${fmtPct(d.womenPct)}</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${fmtBDT(d.outstanding)}</td>
+      <td class="px-4 py-2.5 text-right"><span class="tabular font-bold" style="color:${odCol(d.odRatio)};">${fmtOD(d.odRatio)}</span></td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${d.clientsPerBranch?.toFixed(1)||'—'}</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${Math.round(d.femaleStaffPct||0)}%</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${d.po||'—'}</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${d.avgTenure!=null?d.avgTenure.toFixed(1)+' y':'—'}</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-mid">${d.totalTickets||'—'}</td>
+      <td class="px-4 py-2.5 text-right tabular text-ink-muted">${d.multiProgScore||'—'}</td>
+    </tr>`).join('');
+  body.querySelectorAll('tr').forEach(tr=>{
+    tr.addEventListener('click',()=>hlRow(tr.dataset.code));
+  });
+  const cnt=document.getElementById('tbl-count');
+  if(cnt) cnt.textContent=`${rows.length} of ${S.districts.length} districts`;
+}
+
+/* ── RENDER WORKFORCE ── */
+function renderWorkforce() {
+  const d=S.districts;
+  const totSF=d.reduce((s,x)=>s+(x.staffF||0),0);
+  const totST=d.reduce((s,x)=>s+(x.staffTotal||0),0);
+  const totFL=d.reduce((s,x)=>s+(x.femaleLeadBranch||0),0);
+  const totBM=d.reduce((s,x)=>s+(x.branchManager||0),0);
+  const fStaffPct=totST>0?(totSF/totST)*100:0;
+  const fLeadPct=totBM>0?(totFL/totBM)*100:0;
+  const flDists=d.filter(x=>x.femaleLeadBranch>0).sort((a,b)=>b.femaleLeadBranch-a.femaleLeadBranch);
+  const tenures=d.map(x=>x.avgTenure).filter(v=>v!=null&&!isNaN(v));
+  const avgTen=tenures.length?tenures.reduce((s,v)=>s+v,0)/tenures.length:null;
+  const topFemStaff=[...d].sort((a,b)=>b.femaleStaffPct-a.femaleStaffPct).slice(0,3);
+  const joinAges=d.map(x=>x.avgJoiningAge).filter(v=>v!=null&&!isNaN(v));
+  const avgJoin=joinAges.length?joinAges.reduce((s,v)=>s+v,0)/joinAges.length:null;
+  const ages=d.map(x=>x.avgAge).filter(v=>v!=null&&!isNaN(v));
+  const avgAgVal=ages.length?ages.reduce((s,v)=>s+v,0)/ages.length:null;
+  const edus=d.map(x=>x.avgEducation).filter(v=>v!=null&&!isNaN(v));
+  const avgEdu=edus.length?edus.reduce((s,v)=>s+v,0)/edus.length:null;
+  const brTen=d.map(x=>x.avgBranchTenure).filter(v=>v!=null&&!isNaN(v));
+  const avgBrTen=brTen.length?brTen.reduce((s,v)=>s+v,0)/brTen.length:null;
+  const cards=[
+    {icon:'badge',            color:'#7C3AED',label:'Total Workforce',
+      main:fmt(totST),          sub:`${Math.round(fStaffPct)}% women`,          extra:`${fmt(totSF)} female · ${fmt(totST-totSF)} male`},
+    {icon:'woman',            color:'#E31B6D',label:'Female Staff %',
+      main:`${Math.round(fStaffPct)}%`,sub:`National average`,                  extra:`${fmt(totSF)} female staff total`},
+    {icon:'supervisor_account',color:'#0891B2',label:'Female-Led Branches',
+      main:fmt(totFL),          sub:`${fLeadPct.toFixed(1)}% of branch managers`,extra:`In ${flDists.length} districts`},
+    {icon:'schedule',         color:'#15803D',label:'Avg Org Tenure',
+      main:avgTen!=null?avgTen.toFixed(1)+' yrs':'—',sub:`Average years with BRAC`,extra:`Stable, experienced workforce`},
+    {icon:'cake',             color:'#D97706',label:'Avg Joining Age',
+      main:avgJoin!=null?avgJoin.toFixed(1)+' yrs':'—',sub:`Age when joining BRAC`,extra:avgAgVal!=null?`Current avg age ${avgAgVal.toFixed(1)} yrs`:''},
+    {icon:'school',           color:'#0E7490',label:'Education Level',
+      main:avgEdu!=null?'Level '+avgEdu.toFixed(1):'—',sub:`Avg educational level`,extra:'~Bachelor\'s degree'},
+  ];
+  document.getElementById('workforce').innerHTML=cards.map(c=>`
+    <div class="bg-surface-low border border-border-soft rounded-xl p-4 card-hover">
+      <span class="material-symbols-outlined text-[22px] mb-2 block" style="color:${c.color};">${c.icon}</span>
+      <div class="font-display text-[26px] font-bold tabular" style="color:${c.color};">${c.main}</div>
+      <div class="text-[12px] text-ink-mid font-medium mt-0.5">${c.sub}</div>
+      <div class="text-[10px] text-ink-muted mt-1">${c.extra}</div>
+    </div>`).join('');
+
+  // Gender-performance insight
+  const mymen=S.divisions.find(v=>v.name==='Mymensingh');
+  const rajsh=S.divisions.find(v=>v.name==='Rajshahi');
+  document.getElementById('gender-insight').innerHTML=`
+    <div class="bg-magenta-tint border border-magenta-pale rounded-xl p-4 flex flex-col md:flex-row gap-4">
+      <div class="flex items-start gap-2.5 flex-1">
+        <span class="material-symbols-outlined text-magenta mt-0.5" style="font-size:20px;">insights</span>
+        <div>
+          <div class="text-[12px] font-bold text-magenta-deep mb-1">Data Insight: Gender Diversity → Portfolio Quality</div>
+          <p class="text-[13px] text-ink-mid leading-relaxed">
+            Mymensingh division — with <strong>${Math.round(mymen?.fStaffPct||0)}% female staff</strong> (highest nationally) — also has the
+            <strong>lowest average OD ratio at ${mymen?fmtOD(mymen.avgOD):'—'}</strong>. Rajshahi, with ${Math.round(rajsh?.fStaffPct||0)}% female staff,
+            has the highest OD at ${rajsh?fmtOD(rajsh.avgOD):'—'}. Female-staffed teams correlate with better loan repayment outcomes.
+          </p>
+          <div class="flex flex-wrap gap-2 mt-2">
+            ${topFemStaff.map(d=>`<span class="text-[10px] px-2 py-0.5 rounded-full bg-magenta-pale text-magenta-deep font-bold">${esc(d.name)}: ${Math.round(d.femaleStaffPct)}% F.Staff</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ── RENDER RESEARCH INSIGHTS ── */
+function renderResearchInsights() {
+  const ins = MF_INSIGHTS;
+  const cards = [
+    {
+      color: '#7C3AED', icon: 'transgender',
+      title: 'Gender by Product',
+      body: `Female staff concentration varies sharply by product: <strong>BRAC Safe Save ${ins.genderByProduct.bracSafeSave}%</strong>, Dabi ${ins.genderByProduct.dabi}%, Progoti ${ins.genderByProduct.progoti}%.`,
+      note: 'Safe Save is the most gender-inclusive product in the portfolio.',
+    },
+    {
+      color: '#0891B2', icon: 'store',
+      title: 'Optimal Branch Size',
+      body: `Branches with <strong>${ins.optimalBranchSize.min}–${ins.optimalBranchSize.max} staff</strong> show peak performance — smaller branches lack coverage; larger ones show diminishing returns.`,
+      note: 'Research finding across all 64 districts.',
+    },
+    {
+      color: '#E31B6D', icon: 'female',
+      title: 'Optimal Female Ratio',
+      body: `Branches with <strong>${ins.optimalFemaleRatio.min}–${ins.optimalFemaleRatio.max}% female staff</strong> have the lowest OD ratios nationally — gender balance drives repayment quality.`,
+      note: 'Gini OD most equal: ' + ins.giniOD.mostEqual.region + ' (' + ins.giniOD.mostEqual.val + ') · least: ' + ins.giniOD.mostUnequal.region + ' (' + ins.giniOD.mostUnequal.val + ')',
+    },
+    {
+      color: '#DC2626', icon: 'warning',
+      title: 'Risk Hotspots',
+      body: `<strong>${ins.riskHotspots.join(' · ')}</strong> show the highest Gini OD concentration — overdue loans are spatially clustered in these regions.`,
+      note: 'Gini OD: North East 0.53 · Central-2 0.41–0.43',
+    },
+    {
+      color: '#D97706', icon: 'scatter_plot',
+      title: 'LISA Clusters',
+      body: `<strong>${ins.lisaClusters.HH.toLocaleString()} High-High branches</strong> — high OD surrounded by high OD. <strong>${ins.lisaClusters.HL.toLocaleString()} High-Low</strong> branches are outliers needing targeted intervention.`,
+      note: 'Spatial autocorrelation analysis — Local Indicators of Spatial Association.',
+    },
+    {
+      color: '#15803D', icon: 'trending_up',
+      title: 'Hiring Momentum',
+      body: `Female hiring exceeded <strong>50%</strong> in 2020 (55%) and again in 2025 (53%) — signalling a structural cultural shift in recruitment.`,
+      note: 'Optimal staff age band: ' + ins.optimalStaffAge.min + '–' + ins.optimalStaffAge.max + ' years (peak performance zone).',
+    },
+  ];
+
+  document.getElementById('research-insights').innerHTML = cards.map(c => `
+    <div class="bg-surface-low border border-border-soft rounded-xl p-4 card-hover insight-card" style="border-left-color:${c.color};">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="material-symbols-outlined text-[18px]" style="color:${c.color};">${c.icon}</span>
+        <span class="text-[11px] tracking-[.08em] uppercase font-bold text-ink-muted">${c.title}</span>
+      </div>
+      <p class="text-[13px] text-ink-mid leading-relaxed">${c.body}</p>
+      <p class="text-[11px] text-ink-muted mt-2">${c.note}</p>
+    </div>`).join('');
+
+  // Hiring trend line chart
+  const canvas = document.getElementById('hiring-chart');
+  if (!canvas) return;
+  new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: ins.hiringTrend.map(d => d.year),
+      datasets: [
+        {
+          label: '% Female Hires',
+          data: ins.hiringTrend.map(d => d.pct),
+          borderColor: '#E31B6D',
+          backgroundColor: 'rgba(227,27,109,0.08)',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointBackgroundColor: '#E31B6D',
+          fill: true,
+          tension: 0.35,
+        },
+        {
+          label: '40% Optimal Threshold',
+          data: ins.hiringTrend.map(() => 40),
+          borderColor: '#15803D',
+          borderWidth: 1.5,
+          borderDash: [5, 4],
+          pointRadius: 0,
+          fill: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: true, labels: { font: { size: 10 }, boxWidth: 12 } },
+        tooltip: {
+          backgroundColor: 'rgba(255,255,255,.97)', borderColor: '#E5E5E5', borderWidth: 1,
+          titleColor: '#27171b', bodyColor: '#5b3f45', padding: 10,
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw}%` },
+        },
+      },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,.04)' }, ticks: { font: { size: 10 }, color: '#888' } },
+        y: {
+          min: 0, max: 60,
+          grid: { color: 'rgba(0,0,0,.04)' },
+          ticks: { font: { size: 10 }, color: '#888', callback: v => v + '%' },
+        },
+      },
+    },
+  });
+}
+
+/* ── RENDER OPERATIONS ── */
+function renderOps() {
+  const d=S.districts;
+  const ods=d.map(x=>x.odRatio).filter(v=>v!=null&&!isNaN(v));
+  const avgOD=ods.length?ods.reduce((s,v)=>s+v,0)/ods.length:null;
+  const bw=d.map(x=>x.avgBandwidth).filter(v=>v!=null&&!isNaN(v));
+  const avgBW=bw.length?bw.reduce((s,v)=>s+v,0)/bw.length:null;
+  const dt=d.map(x=>x.avgDowntime).filter(v=>v!=null&&!isNaN(v));
+  const avgDT=dt.length?dt.reduce((s,v)=>s+v,0)/dt.length:null;
+  const cpb=d.map(x=>x.clientsPerBranch).filter(v=>v!=null&&!isNaN(v));
+  const avgCPB=cpb.length?cpb.reduce((s,v)=>s+v,0)/cpb.length:null;
+  const totTick=d.reduce((s,x)=>s+(x.totalTickets||0),0);
+  const totPO=d.reduce((s,x)=>s+(x.po||0),0);
+  const multiMax=Math.max(...d.map(x=>x.multiProgScore||0));
+  const multiMax30=d.filter(x=>x.multiProgScore===30).length;
+  const cards=[
+    {icon:'speed',         color:'#0891B2',label:'Avg Clients/Branch',
+      main:avgCPB!=null?avgCPB.toFixed(1):'—',       sub:'Branch productivity',               extra:'National average efficiency'},
+    {icon:'network_check', color:'#15803D',label:'Avg Bandwidth',
+      main:avgBW!=null?avgBW.toFixed(1)+' Mbps':'—', sub:`${avgDT!=null?(100-avgDT).toFixed(1):'—'}% avg uptime`,extra:'Technology health'},
+    {icon:'shield',        color:odCol(avgOD),label:'Avg OD Ratio',
+      main:fmtOD(avgOD),                             sub:odLbl(avgOD)+' portfolio',            extra:'<5% healthy · >10% risk'},
+    {icon:'confirmation_number',color:'#D97706',label:'IT Support Tickets',
+      main:fmt(totTick),                             sub:'Total tickets raised',               extra:`Across ${S.districts.length} districts`},
+    {icon:'hub',           color:'#7C3AED',label:'Multi-Prog Convergence',
+      main:multiMax30+' districts',                  sub:'At max programme convergence',       extra:`${fmt(totPO)} branch points nationwide`},
+  ];
+  document.getElementById('ops').innerHTML=cards.map(c=>`
+    <div class="bg-white border border-border-soft rounded-xl p-5 shadow-card card-hover">
+      <span class="material-symbols-outlined text-[22px] mb-2 block" style="color:${c.color};">${c.icon}</span>
+      <div class="font-display text-[24px] font-bold tabular" style="color:${c.color};">${c.main}</div>
+      <div class="text-[12px] text-ink-mid font-medium mt-0.5">${c.sub}</div>
+      <div class="text-[10px] text-ink-muted mt-1">${c.extra}</div>
+    </div>`).join('');
+}
+
+/* ── RENDER ALIGNMENT ── */
+function renderAlignment() {
+  const totB=S.districts.reduce((s,x)=>s+x.borrowers,0);
+  const tgt=20000000, pct=Math.min((totB/tgt)*100,100);
+  document.getElementById('alignment').innerHTML=`
+    <div class="flex flex-col md:flex-row gap-6">
+      <div class="flex-1">
+        <div class="flex items-center gap-2 mb-1">
+          <span class="material-symbols-outlined text-[18px]" style="color:#15803D;">account_tree</span>
+          <span class="text-[10px] tracking-[.08em] uppercase font-bold text-ink-muted">SF-03 · Expanding Financial Choices</span>
+        </div>
+        <h3 class="font-display text-[22px] font-semibold text-ink-soft mb-1">Progress Toward 2030 Target</h3>
+        <p class="text-[13px] text-ink-mid mb-3">BRAC Strategy 2026–2030 target: <strong>20 million financial clients</strong>.</p>
+        <div class="flex items-center gap-4 mb-2">
+          <span class="font-display text-[36px] font-bold text-magenta tabular">${fmt(totB)}</span>
+          <div class="flex-1">
+            <div class="flex justify-between text-[10px] text-ink-muted mb-1 font-bold uppercase tracking-[.06em]">
+              <span>FY2025 Reach</span><span>${pct.toFixed(1)}% of 20M</span>
+            </div>
+            <div class="w-full h-4 bg-surface-low rounded-full overflow-hidden">
+              <div class="bar-fill h-4 rounded-full" style="--w:${pct.toFixed(1)}%;background:linear-gradient(to right,#E31B6D,#B01255);"></div>
+            </div>
+            <div class="text-[10px] text-ink-muted mt-1">Target: 20,000,000 by 2030</div>
+          </div>
+        </div>
+      </div>
+      <div class="shrink-0">
+        <div class="text-[10px] tracking-[.08em] uppercase font-bold text-ink-muted mb-2">SDG Alignment</div>
+        <div class="flex flex-col gap-2">
+          ${[{n:1,s:'No Poverty',c:'#E5243B'},{n:5,s:'Gender Equality',c:'#FF3A21'},{n:8,s:'Decent Work',c:'#A21942'},{n:17,s:'Partnerships',c:'#19486A'}].map(s=>`
+          <div class="flex items-center gap-2 px-3 py-2 rounded-lg border text-[11px] font-bold" style="background:${s.c}15;border-color:${s.c}33;color:${s.c};">
+            <span class="font-black">SDG ${s.n}</span><span class="opacity-80 font-medium">${s.s}</span>
+          </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  requestAnimationFrame(()=>document.querySelectorAll('#alignment .bar-fill').forEach(b=>b.classList.add('animate')));
+}
+
+/* ── TABLE BINDINGS ── */
+function bindTable() {
+  document.querySelectorAll('th.sort').forEach(th=>{
+    th.addEventListener('click',()=>{
+      const c=th.dataset.col;
+      S.sort={col:c, asc:S.sort.col===c?!S.sort.asc:(c==='name'||c==='division')};
+      document.querySelectorAll('th.sort').forEach(t=>t.classList.remove('asc','desc'));
+      th.classList.add(S.sort.asc?'asc':'desc');
+      renderTable();
+    });
+  });
+  const si=document.getElementById('tbl-search');
+  if(si) si.addEventListener('input',e=>{S.search=e.target.value;renderTable();});
+  const dv=document.getElementById('tbl-div');
+  if(dv) dv.addEventListener('change',e=>{S.divFilter=e.target.value;renderTable();});
+}
+function populateFilter() {
+  const sel=document.getElementById('tbl-div');if(!sel)return;
+  [...new Set(S.districts.map(d=>d.division))].sort().forEach(div=>{
+    const o=document.createElement('option');o.value=div;o.textContent=div;sel.appendChild(o);
+  });
+}
+
+/* ── STATUS HELPERS ── */
+const setStatus=msg=>{const e=document.getElementById('mf-status');if(e)e.textContent=msg;};
+function showErr(msg){
+  const e=document.getElementById('mf-err'),s=document.getElementById('mf-status');
+  if(e){e.style.display='block';e.textContent=msg;}
+  if(s) s.textContent='Failed — see error below';
+}
+
+/* ── MAIN LOAD ── */
+async function loadAll() {
+  try {
+    setStatus('Fetching data sources…');
+    const [jRes,xRes,gRes]=await Promise.all([
+      fetch('../data.json',{cache:'no-store'}),
+      fetch('../DistrictWiseMFData_20250519_both.xlsx',{cache:'no-store'}),
+      fetch('../bd-districts.geojson',{cache:'no-store'}),
+    ]);
+    if(!jRes.ok) throw new Error('data.json HTTP '+jRes.status);
+    if(!xRes.ok) throw new Error('XLS file HTTP '+xRes.status+' — run: python -m http.server 8000');
+    if(!gRes.ok) throw new Error('GeoJSON HTTP '+gRes.status);
+
+    setStatus('Parsing data.json…');
+    const raw=await jRes.json();
+
+    setStatus('Reading XLS with SheetJS…');
+    const wb=XLSX.read(await xRes.arrayBuffer(),{type:'array'});
+    const xlsData=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
+
+    setStatus('Loading map…');
+    S.geojson=await gRes.json();
+
+    setStatus('Building dataset…');
+    S.districts=buildData(raw,xlsData);
+    S.divisions=groupDivisions(S.districts);
+
+    setStatus('Rendering…');
+    renderKPIs();
+    renderInsights();
+    renderProducts();
+    renderPortfolio();
+    renderBranchNetwork();
+    renderDivisions();
+    renderRankings();
+    renderTable();
+    renderWorkforce();
+    renderResearchInsights();
+    renderOps();
+    renderAlignment();
+    populateFilter();
+    bindTable();
+    renderMap();
+
+    requestAnimationFrame(()=>document.querySelectorAll('.bar-fill').forEach(b=>b.classList.add('animate')));
+
+    const b=document.getElementById('hdr-badge');
+    if(b) b.textContent=`Live · ${xlsData.length} districts`;
+    const t=document.getElementById('hdr-time');
+    if(t){t.textContent='Updated '+new Date().toLocaleTimeString();t.classList.remove('hidden');}
+
+    const ls=document.getElementById('mf-loading');
+    if(ls) ls.style.display='none';
+  } catch(e) {
+    console.error('[MF]',e);
+    showErr('❌ '+e.message+'\n\nMake sure server is running from project root:\n  python -m http.server 8000\n\nThen open: http://localhost:8000/mf/');
+  }
+}
+
+document.readyState==='loading'?document.addEventListener('DOMContentLoaded',loadAll):loadAll();
+</script>
+</body>
+</html>
