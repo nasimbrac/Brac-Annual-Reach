@@ -19,13 +19,13 @@ const UNITS = {
  * Each pillar now has a distinct accent color for visual separation.
  * ============================================================== */
 const PILLAR_2030 = {
-  'SP-01': { name: 'Inclusive Job Creation', short: 'Jobs', target: 1000000, targetLabel: '1M jobs', icon: 'work', color: '#7C3AED' },
-  'SP-02': { name: 'Quality Education', short: 'Education', target: 625000, targetLabel: '625K ECD children', icon: 'school', color: '#1D4ED8' },
-  'SP-03': { name: 'Financial Choices', short: 'Finance', target: 20000000, targetLabel: '20M financial clients', icon: 'account_balance_wallet', color: '#15803D' },
-  'SP-04': { name: 'Reducing Regional Inequalities', short: 'Ultra-poor', target: 350000, targetLabel: '350K HH graduated', icon: 'diversity_3', color: '#C2410C' },
-  'SP-05': { name: 'Climate-Smart Agriculture', short: 'Climate-Agri', target: 1250000, targetLabel: '1.25M smallholder farmers', icon: 'agriculture', color: '#0E7490' },
-  'SP-06': { name: 'Reducing Child Marriage', short: 'Child rights', target: 65000, targetLabel: '65K Swapnosarothi girls', icon: 'favorite', color: '#BE185D' },
-  'SP-07': { name: 'Primary Healthcare', short: 'Health', target: 3500000, targetLabel: '3.5M integrated PHC', icon: 'health_and_safety', color: '#B45309' },
+  'SP-01': { name: 'Promoting Inclusive Job Creation in Urban and Peri-Urban Areas', short: 'Inclusive Job Creation', target: 1000000, targetLabel: '1M jobs', icon: 'work', color: '#7C3AED' },
+  'SP-02': { name: 'Enhancing Quality Education Nationally and ensure Equitable Access to Education in Remote and Hard-to-Reach Areas', short: 'Quality Education', target: 625000, targetLabel: '625K ECD children', icon: 'school', color: '#1D4ED8' },
+  'SP-03': { name: 'Expanding Financial Choices for Resilient and Inclusive Growth', short: 'Financial Inclusion', target: 20000000, targetLabel: '20M financial clients', icon: 'account_balance_wallet', color: '#15803D' },
+  'SP-04': { name: 'Reducing Regional Inequalities and Increasing Resilience of Households Graduating Out of Ultra-Poverty', short: 'Reducing Inequalities & Poverty', target: 350000, targetLabel: '350K HH graduated', icon: 'diversity_3', color: '#C2410C' },
+  'SP-05': { name: 'Enhancing Resilience of Women Smallholder Farmers and Climate-Smart Agricultural Systems', short: 'Climate-Smart Agriculture', target: 1250000, targetLabel: '1.25M smallholder farmers', icon: 'agriculture', color: '#0E7490' },
+  'SP-06': { name: 'Significantly Reducing Child Marriage and Expanding Women\'s Workforce Participation', short: 'Child Rights & Women\'s Empowerment', target: 65000, targetLabel: '65K Swapnosarothi girls', icon: 'favorite', color: '#BE185D' },
+  'SP-07': { name: 'Strengthening Primary Healthcare and Integrated Service Delivery', short: 'Primary Healthcare', target: 3500000, targetLabel: '3.5M integrated PHC', icon: 'health_and_safety', color: '#B45309' },
 };
 
 // Display helper: SP-0X → SF-0X (Strategic Focus, as used in BRAC communications)
@@ -137,6 +137,18 @@ const TILE_URL_LABELS = 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}
 const BD_BOUNDS = [[20.60, 87.90], [26.70, 92.80]];
 const GEOJSON_URL = './bd-districts.geojson';
 const GEOJSON_URL_CDN = 'https://cdn.jsdelivr.net/gh/fahimreza-dev/bangladesh-geojson@master/bd-districts.geojson';
+const DIVISIONS_GEOJSON_URL = 'https://cdn.jsdelivr.net/gh/fahimreza-dev/bangladesh-geojson@master/bd-divisions.geojson';
+const DIVISIONS_GEOJSON_URL_ALT = 'https://raw.githubusercontent.com/nurulislam/bangladesh-map/master/json/divisions.geojson';
+const SP_DATA_URL = './data/service-points.json';
+const SP_TYPES = [
+  { key: 'Branch Office',    label: 'Office',            icon: 'business' },
+  { key: 'Medical Camp',     label: 'Medical Camps',     icon: 'medical_services' },
+  { key: 'MCP',              label: 'MCPs',              icon: 'vaccines' },
+  { key: 'School',           label: 'NGO Schools',       icon: 'school' },
+  { key: 'ECD Centre',       label: 'ECD Centres',       icon: 'child_care' },
+  { key: 'BSC',              label: 'BSCs',              icon: 'storefront' },
+  { key: 'Legal Aid Clinic', label: 'Legal Aid Clinics', icon: 'gavel' },
+];
 
 // Static division centroids — defined once, never recalculated per render
 const DIVISION_CENTROIDS = [

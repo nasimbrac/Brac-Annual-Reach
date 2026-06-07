@@ -39,7 +39,7 @@ function filterRowHtml() {
   return `
     <select data-f="pillar" class="${cls}">
       <option value="">All Focus Areas</option>
-      ${pillars.map(p => opt(spToSf(p) + ' · ' + (PILLAR_2030[p]?.short || p), p, state.filters.pillar)).join('')}
+      ${pillars.map(p => opt(spToSf(p) + ' — ' + (PILLAR_2030[p]?.short || p), p, state.filters.pillar)).join('')}
     </select>
     <select data-f="programme" class="${cls}">
       <option value="">All Programmes</option>
@@ -84,26 +84,6 @@ function renderLobby() {
   countUp($('[data-stat="servicepoints"]'), totalServicePoints(d));
   countUp($('[data-stat="programmes"]'),    activeProgrammes(d));
 
-  // Service points breakdown — populate content
-  const spBreakdownList = $('#sp-breakdown-list');
-  if (spBreakdownList) {
-    const spRows = d.filter(r => r.unit === UNITS.SERVICE_POINT && r.disaggregation === 'Total');
-    const spByMetric = new Map();
-    spRows.forEach(r => {
-      const name = (r.metric_rename || r.metric_name || '').replace(/^#+\s*/, '').trim();
-      if (name) spByMetric.set(name, (spByMetric.get(name) || 0) + (r.value || 0));
-    });
-    const spTop = [...spByMetric.entries()].filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]).slice(0, 7);
-    const spTotal = spTop.reduce((s,[,v]) => s+v, 0);
-    spBreakdownList.innerHTML = spTop.map(([name, val]) =>
-      `<div class="flex justify-between items-baseline gap-2 py-1 border-b border-border-soft last:border-0">
-        <span class="text-[11px] text-ink-mid">${escapeHtml(name)}</span>
-        <span class="text-[11px] font-bold text-magenta tabular shrink-0">${fmt(val)}</span>
-      </div>`).join('');
-    const tot = $('#sp-breakdown-total');
-    if (tot) tot.textContent = fmt(spTotal);
-  }
-
   // KPI strip — all figures from Annual Report 2024-25
   countUp($('#kpi-reached'),    AR_2025.totalReach);
   countUp($('#kpi-women'),      AR_2025.womenReached);
@@ -130,7 +110,7 @@ function renderLobby() {
       <div style="position:relative;width:100%;max-width:340px;aspect-ratio:1;">
         <canvas id="lobby-prog-chart" style="position:absolute;inset:0;width:100%!important;height:100%!important;"></canvas>
         <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;line-height:1.25;">
-          <div style="font-family:Newsreader,serif;font-size:34px;font-weight:700;color:#E31B6D;line-height:1;">${allProgs.length}</div>
+          <div style="font-family:Newsreader,serif;font-size:34px;font-weight:700;color:#E31B6D;line-height:1;">15</div>
           <div style="font-family:Manrope,sans-serif;font-size:8px;font-weight:800;color:#888;letter-spacing:0.08em;text-transform:uppercase;margin-top:3px;">Programmes</div>
         </div>
       </div>
@@ -191,7 +171,7 @@ function renderLobby() {
     return `
       <div>
         <div class="flex justify-between items-baseline mb-1">
-          <span class="text-[12px] font-bold text-ink-soft">${spToSf(sp)} · ${escapeHtml(meta.short)}</span>
+          <span class="text-[12px] font-bold text-ink-soft">${spToSf(sp)} — ${escapeHtml(meta.short)}</span>
           <span class="text-[11px] text-ink-mid tabular">${fmt(v)}</span>
         </div>
         <div class="w-full h-1.5 bg-surface-low rounded-full overflow-hidden">
@@ -219,23 +199,18 @@ function renderLobby() {
   const wp        = womenReached(d);
   const womenPct  = tp ? Math.round(wp / tp * 100) : 0;
   const ungendered = tp - wp - menReached(d);
-  $('#lobby-trust').innerHTML = `
-    <div class="flex items-center gap-2 text-[12px] text-ink-mid">
-      <span class="material-symbols-outlined text-success">check_circle</span>
-      <span><span class="font-bold text-ink-soft">${64 - noOut} of 64</span> districts have outcome data — evidence of real-world change, not just activity.</span>
-    </div>
-    <div class="hidden md:block w-px h-5 bg-magenta-pale"></div>
-    <div class="flex items-center gap-2 text-[12px] text-ink-mid">
-      <span class="material-symbols-outlined text-magenta">female</span>
-      <span><span class="font-bold text-ink-soft">2 in 3</span> people directly reached are women &amp; girls — BRAC's core equity commitment.</span>
-    </div>
-    <div class="hidden md:block w-px h-5 bg-magenta-pale"></div>
-    <div class="flex items-center gap-2 text-[12px] text-ink-mid">
-      <span class="material-symbols-outlined text-success">accessibility_new</span>
-      <span><span class="font-bold text-ink-soft">${fmt(AR_2025.disabilities)}</span> persons with disabilities reached — 1 in every 16 in Bangladesh.</span>
-    </div>`;
 
   renderLobbyMap();
+
+  const healthCard = document.getElementById('kpi-health-card');
+  if (healthCard && !healthCard.dataset.navBound) {
+    healthCard.dataset.navBound = '1';
+    healthCard.addEventListener('click', e => {
+      e.preventDefault();
+      state.selectedProgramme = 'BHP';
+      location.hash = '#programmes';
+    });
+  }
 }
 
 /* ================================================================
@@ -401,7 +376,7 @@ function renderFootprint() {
     return `
       <div>
         <div class="flex justify-between items-baseline mb-1">
-          <span class="text-[12px] font-bold text-ink-soft">${spToSf(sp)} · ${escapeHtml(meta.short)}</span>
+          <span class="text-[12px] font-bold text-ink-soft">${spToSf(sp)} — ${escapeHtml(meta.short)}</span>
           <span class="text-[11px] text-ink-mid tabular">${fmt(v)}</span>
         </div>
         <div class="relative w-full h-2.5 bg-surface-low rounded-full overflow-hidden">
@@ -802,7 +777,7 @@ function renderDistrictDetail() {
 
   const pillarChips = p.pillarsActive.map(sp => {
     const meta = PILLAR_2030[sp];
-    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium" style="background:${meta?.color || '#E31B6D'}22;border-color:${meta?.color || '#E31B6D'}44;color:${meta?.color || '#E31B6D'};"><span class="material-symbols-outlined text-[14px]">${meta?.icon || 'flag'}</span>${spToSf(sp)}${meta ? ' · ' + escapeHtml(meta.short) : ''}</span>`;
+    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium" style="background:${meta?.color || '#E31B6D'}22;border-color:${meta?.color || '#E31B6D'}44;color:${meta?.color || '#E31B6D'};"><span class="material-symbols-outlined text-[14px]">${meta?.icon || 'flag'}</span>${spToSf(sp)}${meta ? ' — ' + escapeHtml(meta.short) : ''}</span>`;
   }).join('');
 
   const chainList = (items) => items.length
@@ -938,18 +913,18 @@ function renderPillars() {
     <div class="bg-white border border-border-soft rounded-xl p-5 shadow-card card-hover flex flex-col gap-4 h-full">
       <div class="flex justify-between items-center">
         <span class="text-[10px] tracking-[0.10em] uppercase font-bold px-2 py-1 rounded-md"
-          style="background:${p.color}14;color:${p.color};">${spToSf(p.sp)} · ${escapeHtml(p.short)}</span>
+          style="background:${p.color}14;color:${p.color};">${spToSf(p.sp)} — ${escapeHtml(p.short)}</span>
         <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:${p.color}14;color:${p.color};">
           <span class="material-symbols-outlined ms-fill" style="font-size:22px;">${p.icon}</span>
         </div>
       </div>
       <div class="flex-grow">
-        <h3 class="font-display text-[19px] font-semibold text-ink-soft leading-snug">${escapeHtml(p.name)}</h3>
+        <h3 class="text-[13px] font-semibold text-ink-soft leading-snug">${escapeHtml(p.name)}</h3>
         <p class="text-[11px] text-ink-muted mt-1 leading-snug">Target: ${escapeHtml(p.targetLabel)} by 2030</p>
       </div>
       <div>
         <div class="flex items-baseline gap-2 mb-2">
-          <div class="font-display text-[30px] font-bold tabular leading-none" style="color:${p.color};">${fmt(dispReach)}</div>
+          <div class="font-display text-[28px] font-bold tabular leading-none" style="color:${p.color};">${fmt(dispReach)}</div>
           ${arBadge}
         </div>
         <div class="w-full h-2 bg-surface-low rounded-full overflow-hidden">
@@ -965,7 +940,7 @@ function renderPillars() {
   // ── Detail section: 2-col grid of pillar mini-cards ──
   $('#pillar-details').innerHTML = `
     <div class="pt-2">
-      <h3 class="font-display text-[22px] font-semibold text-ink-soft mb-1">Programmes &amp; Outcomes by Focus Area</h3>
+      <h3 class="text-[16px] font-bold text-ink-soft mb-1">Programmes &amp; Outcomes by Focus Area</h3>
       <p class="text-[13px] text-ink-mid mb-5">Leading programmes and key results tracked under each strategic focus area.</p>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         ${profiles.map(({ p }) => {
@@ -983,7 +958,7 @@ function renderPillars() {
               <div class="flex items-center gap-3 min-w-0">
                 <span class="shrink-0 text-[10px] tracking-[0.10em] uppercase font-bold px-2 py-1 rounded-md"
                   style="background:${p.color}14;color:${p.color};">${spToSf(p.sp)}</span>
-                <h4 class="font-display text-[16px] font-semibold text-ink-soft truncate">${escapeHtml(p.name)}</h4>
+                <h4 class="text-[13px] font-semibold text-ink-soft truncate">${escapeHtml(p.name)}</h4>
               </div>
               <div class="shrink-0 flex items-center gap-1 text-[11px] text-ink-muted">
                 <span class="material-symbols-outlined text-[14px]">location_on</span>${p.districts}
@@ -1193,8 +1168,114 @@ function renderRouteAgain() {
     case '#programmes': renderProgrammes(); break;
     case '#districts':  renderDistricts();  break;
     case '#pillars':    renderPillars();    break;
-    case '#sdg':        renderSDG();        break;
+    case '#sdg':             renderSDG();             break;
+    case '#service-points':  renderServicePoints();   break;
   }
+}
+
+function _spTitleCase(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s;
+}
+
+function _applySpFilters() {
+  const type     = $('#sp-map-filters')?.querySelector('.sp-active')?.dataset.spType || 'Branch Office';
+  const division = $('#sp-filter-division')?.value || '';
+  const district = $('#sp-filter-district')?.value || '';
+  const upazila  = $('#sp-filter-upazila')?.value  || '';
+  renderServicePointsMap({ type, division, district, upazila });
+}
+
+function renderServicePoints() {
+  const filtersEl = $('#sp-map-filters');
+  if (!filtersEl) return;
+
+  // Re-renders just re-apply current filter state (dropdowns persist in DOM)
+  if (filtersEl.dataset.bound === '1') {
+    _applySpFilters();
+    return;
+  }
+  filtersEl.dataset.bound = '1';
+
+  // --- Type pills ---
+  filtersEl.innerHTML = SP_TYPES.map((t, i) =>
+    `<button data-sp-type="${escapeHtml(t.key)}"
+      class="sp-type-btn flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors whitespace-nowrap
+      ${i === 0 ? 'bg-magenta text-white border-magenta sp-active' : 'bg-white text-ink-mid border-border-soft'}">
+      <span class="material-symbols-outlined text-[13px]">${escapeHtml(t.icon)}</span>
+      ${escapeHtml(t.label)}
+    </button>`
+  ).join('');
+
+  filtersEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-sp-type]');
+    if (!btn) return;
+    filtersEl.querySelectorAll('[data-sp-type]').forEach(b => {
+      const on = b === btn;
+      b.classList.toggle('bg-magenta',         on);
+      b.classList.toggle('text-white',         on);
+      b.classList.toggle('border-magenta',     on);
+      b.classList.toggle('sp-active',          on);
+      b.classList.toggle('bg-white',           !on);
+      b.classList.toggle('text-ink-mid',       !on);
+      b.classList.toggle('border-border-soft', !on);
+    });
+    _applySpFilters();
+  });
+
+  // --- Geo selects ---
+  const divSel   = $('#sp-filter-division');
+  const distSel  = $('#sp-filter-district');
+  const uSel     = $('#sp-filter-upazila');
+  const resetBtn = $('#sp-filter-reset');
+
+  function populateDistricts(division) {
+    const subset = division ? cachedSPData.filter(p => p.division === division) : cachedSPData;
+    const dists  = [...new Set(subset.map(p => p.district))].sort();
+    distSel.innerHTML = '<option value="">All Districts</option>' +
+      dists.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(_spTitleCase(d))}</option>`).join('');
+  }
+
+  function populateUpazilas(division, district) {
+    const subset = cachedSPData.filter(p =>
+      (!division || p.division === division) && (!district || p.district === district));
+    const ups = [...new Set(subset.map(p => p.upazila))].sort();
+    uSel.innerHTML = '<option value="">All Upazilas</option>' +
+      ups.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(_spTitleCase(u))}</option>`).join('');
+  }
+
+  async function initGeoDropdowns() {
+    if (!cachedSPData) {
+      try { cachedSPData = await (await fetch(SP_DATA_URL)).json(); }
+      catch (e) { cachedSPData = []; }
+    }
+    const divs = [...new Set(cachedSPData.map(p => p.division))].sort();
+    divSel.innerHTML = '<option value="">All Divisions</option>' +
+      divs.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(_spTitleCase(d))}</option>`).join('');
+    populateDistricts('');
+    populateUpazilas('', '');
+  }
+  initGeoDropdowns();
+
+  divSel.addEventListener('change', () => {
+    populateDistricts(divSel.value);
+    populateUpazilas(divSel.value, '');
+    _applySpFilters();
+  });
+  distSel.addEventListener('change', () => {
+    populateUpazilas(divSel.value, distSel.value);
+    _applySpFilters();
+  });
+  uSel.addEventListener('change', _applySpFilters);
+
+  resetBtn?.addEventListener('click', () => {
+    divSel.value = ''; distSel.value = ''; uSel.value = '';
+    populateDistricts('');
+    populateUpazilas('', '');
+    _applySpFilters();
+  });
+
+  _applySpFilters();
+  renderSpBreakdown();
 }
 
 function renderAll() {
@@ -1202,20 +1283,23 @@ function renderAll() {
   renderRouteAgain();
 }
 
-// Service points popup — fixed position, wired once, survives re-renders
-document.addEventListener('click', e => {
-  const btn = e.target.closest('#sp-stat-btn');
-  const card = $('#sp-breakdown');
-  if (!card) return;
-  if (btn) {
-    const rect = btn.getBoundingClientRect();
-    const popupW = 224; // w-56
-    let left = rect.right - popupW;
-    if (left < 8) left = 8;
-    card.style.top  = (rect.bottom + 8) + 'px';
-    card.style.left = left + 'px';
-    card.classList.toggle('hidden');
-  } else if (!e.target.closest('#sp-breakdown')) {
-    card.classList.add('hidden');
-  }
-});
+function renderSpBreakdown() {
+  const list = $('#sp-breakdown-list');
+  const tot  = $('#sp-breakdown-total');
+  if (!list) return;
+  const d = state.raw;
+  const spRows = d.filter(r => r.unit === UNITS.SERVICE_POINT && r.disaggregation === 'Total');
+  const spByMetric = new Map();
+  spRows.forEach(r => {
+    const name = (r.metric_rename || r.metric_name || '').replace(/^#+\s*/, '').trim();
+    if (name) spByMetric.set(name, (spByMetric.get(name) || 0) + (r.value || 0));
+  });
+  const spTop = [...spByMetric.entries()].filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]).slice(0, 7);
+  const spTotal = spTop.reduce((s,[,v]) => s+v, 0);
+  list.innerHTML = spTop.map(([name, val]) => `
+    <div class="flex justify-between items-baseline gap-2 py-1 border-b border-border-soft last:border-0">
+      <span class="text-[11px] text-ink-mid">${escapeHtml(name)}</span>
+      <span class="text-[11px] font-bold text-magenta tabular shrink-0">${fmt(val)}</span>
+    </div>`).join('');
+  if (tot) tot.textContent = fmt(spTotal);
+}

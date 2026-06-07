@@ -6,13 +6,18 @@
  * ============================================================== */
 function getRoute() {
   const h = location.hash || '#lobby';
-  if (!['#lobby','#footprint','#programmes','#districts','#pillars','#sdg'].includes(h)) return '#lobby';
+  if (!['#lobby','#footprint','#programmes','#districts','#pillars','#sdg','#service-points'].includes(h)) return '#lobby';
   return h;
 }
 
 function router() {
   const h       = getRoute();
   const isLobby = h === '#lobby';
+  // Destroy service-points map when leaving the section so it re-initialises cleanly on return
+  if (h !== '#service-points' && typeof spMap !== 'undefined' && spMap) {
+    spMap.remove(); spMap = null;
+    if (typeof spMarkerLayer !== 'undefined') spMarkerLayer = null;
+  }
 
   $$('.page').forEach(p => {
     if (p.dataset.route === h) {
@@ -132,35 +137,65 @@ async function loadData(initial = false) {
 function bindRailSearch() {
   const progSearch   = document.getElementById('prog-search');
   const progDropdown = document.getElementById('prog-dropdown');
+  const progToggle   = document.getElementById('prog-search-toggle');
   const distSearch   = document.getElementById('dist-search');
   const distDropdown = document.getElementById('dist-dropdown');
+  const distToggle   = document.getElementById('dist-search-toggle');
 
-  function openDropdown(inp, dd, renderFn) {
+  function openDropdown(dd, renderFn) {
     renderFn();
     dd.classList.remove('hidden');
   }
+  function closeDropdown(dd, inp, getValue) {
+    dd.classList.add('hidden');
+    const v = getValue();
+    if (v) inp.value = v;
+  }
 
   if (progSearch && progDropdown) {
-    progSearch.addEventListener('focus',  () => openDropdown(progSearch, progDropdown, renderProgrammes));
-    progSearch.addEventListener('click',  () => openDropdown(progSearch, progDropdown, renderProgrammes));
-    progSearch.addEventListener('input',  () => openDropdown(progSearch, progDropdown, renderProgrammes));
-    progSearch.addEventListener('blur',   () => {
-      setTimeout(() => {
-        progDropdown.classList.add('hidden');
-        if (state.selectedProgramme) progSearch.value = PROGRAMME_NAMES[state.selectedProgramme] || state.selectedProgramme;
-      }, 150);
+    // Only open on typing — not on focus/click (avoids confusing list when programme already selected)
+    progSearch.addEventListener('focus', () => progSearch.select());
+    progSearch.addEventListener('input', () => openDropdown(progDropdown, renderProgrammes));
+    progSearch.addEventListener('blur',  () => {
+      setTimeout(() => closeDropdown(progDropdown, progSearch, () =>
+        state.selectedProgramme ? (PROGRAMME_NAMES[state.selectedProgramme] || state.selectedProgramme) : ''
+      ), 150);
+    });
+  }
+
+  if (progToggle && progDropdown && progSearch) {
+    progToggle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      if (progDropdown.classList.contains('hidden')) {
+        progSearch.value = '';
+        openDropdown(progDropdown, renderProgrammes);
+        progSearch.focus();
+      } else {
+        closeDropdown(progDropdown, progSearch, () =>
+          state.selectedProgramme ? (PROGRAMME_NAMES[state.selectedProgramme] || state.selectedProgramme) : ''
+        );
+      }
     });
   }
 
   if (distSearch && distDropdown) {
-    distSearch.addEventListener('focus', () => openDropdown(distSearch, distDropdown, renderDistricts));
-    distSearch.addEventListener('click', () => openDropdown(distSearch, distDropdown, renderDistricts));
-    distSearch.addEventListener('input', () => openDropdown(distSearch, distDropdown, renderDistricts));
+    distSearch.addEventListener('focus', () => distSearch.select());
+    distSearch.addEventListener('input', () => openDropdown(distDropdown, renderDistricts));
     distSearch.addEventListener('blur',  () => {
-      setTimeout(() => {
-        distDropdown.classList.add('hidden');
-        if (state.selectedDistrict) distSearch.value = state.selectedDistrict;
-      }, 150);
+      setTimeout(() => closeDropdown(distDropdown, distSearch, () => state.selectedDistrict || ''), 150);
+    });
+  }
+
+  if (distToggle && distDropdown && distSearch) {
+    distToggle.addEventListener('mousedown', e => {
+      e.preventDefault();
+      if (distDropdown.classList.contains('hidden')) {
+        distSearch.value = '';
+        openDropdown(distDropdown, renderDistricts);
+        distSearch.focus();
+      } else {
+        closeDropdown(distDropdown, distSearch, () => state.selectedDistrict || '');
+      }
     });
   }
 }

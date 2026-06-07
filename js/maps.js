@@ -12,6 +12,10 @@ let lobbyDetailTimer= null;
 let footMap           = null;
 let footChoropleth    = null;  // reference kept for highlight/reset on panel open/close
 let cachedGeoJSON     = null;
+let cachedDivGeoJSON  = null;
+let spMap             = null;
+let spMarkerLayer     = null;
+let cachedSPData      = null;
 let _footGen          = 0;
 let _distClusterCache = null;
 
@@ -260,14 +264,37 @@ document.addEventListener('click', e => {
 });
 
 /* ================================================================
- * DIVISION BUBBLE LAYER (lobby — 8 equal-size circles)
+ * DIVISION BUBBLE LAYER (lobby — 8 equal-size circles + BD map background)
  * ============================================================== */
 function divisionFillColor(v, minV, maxV) {
   const t = maxV === minV ? 0.5 : (v - minV) / (maxV - minV);
   return `rgba(${Math.round(250 - t * 74)},${Math.round(212 - t * 194)},${Math.round(229 - t * 144)},0.92)`;
 }
 
-function drawDivisionBubbleLayer(map) {
+async function fetchJSON(urls) {
+  for (const url of urls) {
+    try {
+      const ctrl = new AbortController();
+      setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (res.ok) return await res.json();
+    } catch (_) {}
+  }
+  return null;
+}
+
+async function drawDivisionBubbleLayer(map) {
+  // Background: full BD map shape
+  if (!cachedGeoJSON) cachedGeoJSON = await fetchJSON([GEOJSON_URL, GEOJSON_URL_CDN]);
+  const group = L.layerGroup().addTo(map);
+  if (cachedGeoJSON) {
+    L.geoJSON(cachedGeoJSON, {
+      style: () => ({ fillColor: '#E31B6D', fillOpacity: 0.18, weight: 1.5, color: '#E31B6D', opacity: 0.5 }),
+      interactive: false,
+    }).addTo(group);
+  }
+
+  // Bubbles
   const reachM    = reachByDivision(state.filtered);
   const centroids = getDivisionCentroids();
   const vals      = centroids.map(c => reachM.get(c.name) || 0).filter(v => v > 0);
@@ -275,7 +302,6 @@ function drawDivisionBubbleLayer(map) {
   const minV      = vals.length > 1 ? Math.min(...vals) : 0;
   const r         = 30;
   const d2        = r * 2;
-  const group     = L.layerGroup().addTo(map);
 
   for (const c of centroids) {
     const v = reachM.get(c.name) || 0;
@@ -311,7 +337,11 @@ function swapLobbyLayer() {
   const viewLabel = document.getElementById('lobby-map-view-label');
   const hint      = document.getElementById('lobby-map-hint');
   if (lobbyMapView === 'division') {
-    lobbyLayerGroup = drawDivisionBubbleLayer(lobbyMap);
+    const grp = L.layerGroup().addTo(lobbyMap);
+    lobbyLayerGroup = grp;
+    drawDivisionBubbleLayer(lobbyMap).then(g => {
+      if (lobbyLayerGroup === grp) lobbyLayerGroup = g;
+    }).catch(e => console.warn('Division bubble error:', e));
     if (legend)    legend.classList.add('hidden');
     if (viewLabel) viewLabel.textContent = '8 Divisions';
     if (hint)      hint.textContent = 'Click a division for details';
@@ -663,4 +693,92 @@ async function renderFootprintMap() {
     const divBounds = getDivisionBounds(state.filters.division);
     if (divBounds) setTimeout(() => footMap?.fitBounds(divBounds, { padding: [40, 40] }), 150);
   }
+}
+
+/* ================================================================
+ * SERVICE POINTS MAP
+ * ============================================================== */
+async function renderServicePointsMap({ type = 'Branch Office', division = '', district = '', upazila = '' } = {}) {
+  const container = $('#sp-map');
+  if (!container) return;
+
+  if (!cachedSPData) {
+    try { cachedSPData = await (await fetch(SP_DATA_URL)).json(); }
+    catch (e) { console.warn('SP data failed:', e); cachedSPData = []; }
+  }
+
+  if (!spMap) {
+    spMap = L.map(container, {
+      zoomControl: true, attributionControl: false,
+      scrollWheelZoom: true, minZoom: 6, maxZoom: 16,
+      maxBounds: [[20.00, 87.00], [27.20, 93.50]], maxBoundsViscosity: 0.9,
+    }).setView([23.85, 90.30], 7);
+    spMap.zoomControl.setPosition('topright');
+    addBaseTiles(spMap);
+    addLabelTiles(spMap);
+    setTimeout(() => {
+      spMap.invalidateSize();
+      spMap.fitBounds(BD_BOUNDS, { padding: [24, 24], animate: false });
+    }, 80);
+  }
+
+  if (spMarkerLayer) { spMap.removeLayer(spMarkerLayer); spMarkerLayer = null; }
+
+  const filtered = cachedSPData.filter(p =>
+    p.type === type &&
+    (!division || p.division === division) &&
+    (!district || p.district === district) &&
+    (!upazila  || p.upazila  === upazila)
+  );
+  const countEl  = $('#sp-map-count');
+  if (countEl) countEl.textContent = filtered.length.toLocaleString() + ' locations';
+
+  const detailEl = $('#sp-detail-panel');
+  if (!filtered.length) {
+    if (detailEl) detailEl.innerHTML = `<p class="text-[13px] text-ink-muted text-center mt-10 px-4">No location data available for this service type yet.</p>`;
+    return;
+  }
+  if (detailEl) detailEl.innerHTML = `<p class="text-[13px] text-ink-muted text-center mt-10 px-4">Click a marker on the map to see details.</p>`;
+
+  spMarkerLayer = L.layerGroup().addTo(spMap);
+  filtered.forEach(p => {
+    const marker = L.circleMarker([p.lat, p.lon], {
+      radius: 5, fillColor: '#E31B6D', color: '#fff', weight: 1, fillOpacity: 0.85,
+    }).addTo(spMarkerLayer);
+
+    marker.bindTooltip(
+      `<b>${escapeHtml(p.name)}</b><br>${escapeHtml(p.upazila)}, ${escapeHtml(p.district)}`,
+      { className: 'brac-tip', sticky: true }
+    );
+
+    marker.on('click', () => {
+      spMarkerLayer.eachLayer(m => { if (m.setStyle) m.setStyle({ fillColor: '#E31B6D', radius: 5 }); });
+      marker.setStyle({ fillColor: '#9d174d', radius: 7 });
+      if (detailEl) detailEl.innerHTML = `
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="material-symbols-outlined text-magenta text-[18px]">business</span>
+            <span class="text-[10px] tracking-[0.08em] uppercase font-bold text-ink-muted">${escapeHtml(p.type)}</span>
+          </div>
+          <h3 class="font-display text-[16px] font-semibold text-ink-soft leading-snug">${escapeHtml(p.name)}</h3>
+          <div class="flex flex-col gap-2 text-[12px] text-ink-mid mt-1">
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Upazila</span><span>${escapeHtml(p.upazila)}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">District</span><span>${escapeHtml(p.district)}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Division</span><span>${escapeHtml(p.division)}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Run By</span><span>${escapeHtml(p.runBy)}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Services</span><span>${escapeHtml(p.services || '—')}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Code</span><span class="font-mono text-[11px]">${escapeHtml(p.code)}</span></div>
+            <div class="flex gap-1"><span class="font-bold text-ink-soft w-20 shrink-0">Status</span><span class="text-success font-bold">${escapeHtml(p.status)}</span></div>
+          </div>
+        </div>`;
+    });
+  });
+  // Zoom to filtered markers when a geo filter is active; otherwise fit to BD
+  if ((division || district || upazila) && filtered.length) {
+    const bounds = L.latLngBounds(filtered.map(p => [p.lat, p.lon]));
+    spMap.fitBounds(bounds, { padding: [60, 60], maxZoom: 13 });
+  } else if (!division && !district && !upazila) {
+    spMap.fitBounds(BD_BOUNDS, { padding: [24, 24] });
+  }
+  setTimeout(() => spMap?.invalidateSize(), 60);
 }
